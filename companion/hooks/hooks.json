@@ -1,0 +1,4 @@
+{
+  "description": "Claude Monitor (Unofficial) bridge: writes plan usage and session state for the Stream Dock plugin",
+  "modules": ["./register.js"]
+}

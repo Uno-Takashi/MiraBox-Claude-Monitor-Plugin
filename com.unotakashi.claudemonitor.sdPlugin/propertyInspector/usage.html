@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <title>Claude Usage (unofficial)</title>
+  <link rel="stylesheet" href="pi.css" />
+</head>
+
+<body>
+  <div class="row">
+    <label for="meter">Meter</label>
+    <select id="meter" data-setting="meter" data-default="five_hour">
+      <option value="five_hour">5-hour window</option>
+      <option value="seven_day">Weekly window</option>
+      <option value="context">Context of the session used last</option>
+      <option value="today">Today's estimated cost</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="threshold">Near limit</label>
+    <select id="threshold" data-setting="threshold" data-default="80">
+      <option value="50">from 50 %</option>
+      <option value="60">from 60 %</option>
+      <option value="70">from 70 %</option>
+      <option value="80">from 80 %</option>
+      <option value="90">from 90 %</option>
+    </select>
+  </div>
+  <div class="row">
+    <label for="theme">Colours</label>
+    <select id="theme" data-setting="theme" data-default="mono">
+      <option value="mono">White (like Stream Dock's knobs)</option>
+      <option value="status">Status: amber near the limit, red at it</option>
+      <option value="accent">Accent: blue bars</option>
+    </select>
+  </div>
+  <div class="help">
+    <p>Knob: turn for the next or previous meter, press to read again. Key: press for the next meter.</p>
+    <p>The windows come from Claude Code: the status line bridge or the companion mod reports them after each
+      response, for Pro, Max and Ultra plans. Chat in the desktop app or on claude.ai counts toward the same
+      windows, but shows up only with the next Claude Code reading. Costs are Claude Code's estimates at list
+      prices, not your bill.</p>
+  </div>
+  <div class="row">
+    <label>Bridges</label>
+    <button type="button" id="refresh" title="Check the bridges again">&#x21bb;</button>
+  </div>
+  <div class="status" id="status">Asking the plugin...</div>
+  <p class="notice">Claude Monitor is unofficial and not affiliated with or endorsed by Anthropic.</p>
+  <script src="pi.js"></script>
+</body>
+
+</html>

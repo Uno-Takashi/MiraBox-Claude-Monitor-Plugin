@@ -1,0 +1,77 @@
+{
+  "Name": "Claude Monitor (Unofficial)",
+  "Version": "0.1.0",
+  "Author": "Uno-Takashi",
+  "Description": "Unofficial; not affiliated with or endorsed by Anthropic. Shows your Claude plan usage (5-hour and weekly windows, time until they reset), the context and estimated cost of Claude Code sessions, and whether a session waits for you, from Claude Code's status line and a companion Claude Code mod.",
+  "URL": "https://github.com/Uno-Takashi/MiraBox-Claude-Monitor-Plugin",
+  "Icon": "static/img/plugin.png",
+  "Category": "Claude Monitor (Unofficial)",
+  "CategoryIcon": "static/img/category.png",
+  "CodePath": "ClaudeMonitor.exe",
+  "CodePathWin": "ClaudeMonitor.exe",
+  "CodePathMac": "ClaudeMonitor",
+  "SDKVersion": 3,
+  "OS": [
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    },
+    {
+      "Platform": "mac",
+      "MinimumVersion": "11"
+    }
+  ],
+  "Actions": [
+    {
+      "UUID": "com.unotakashi.claudemonitor.usage",
+      "Name": "Claude Usage (knob, unofficial)",
+      "Tooltip": "Your Claude plan usage in the control bar: the 5-hour or weekly window, context or today's estimated cost. Turn for the next meter, press to read again. Unofficial.",
+      "Icon": "static/img/icon-usage.png",
+      "States": [
+        {
+          "Image": "static/img/knob.png"
+        }
+      ],
+      "Controllers": [
+        "Knob"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "propertyInspector/usage.html"
+    },
+    {
+      "UUID": "com.unotakashi.claudemonitor.usagekey",
+      "Name": "Claude Usage (key, unofficial)",
+      "Tooltip": "Your Claude plan usage on a key: the 5-hour or weekly window, context or today's estimated cost. Press for the next meter. Unofficial.",
+      "Icon": "static/img/icon-usagekey.png",
+      "States": [
+        {
+          "Image": "static/img/key-usage.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "propertyInspector/usage.html"
+    },
+    {
+      "UUID": "com.unotakashi.claudemonitor.sessions",
+      "Name": "Claude Code Sessions (key, unofficial)",
+      "Tooltip": "Whether your Claude Code sessions are working, idle or waiting for you (needs the companion mod). Press to acknowledge a waiting session. Unofficial.",
+      "Icon": "static/img/icon-sessions.png",
+      "States": [
+        {
+          "Image": "static/img/key-sessions.png"
+        }
+      ],
+      "Controllers": [
+        "Keypad"
+      ],
+      "UserTitleEnabled": false,
+      "SupportedInMultiActions": false,
+      "PropertyInspectorPath": "propertyInspector/sessions.html"
+    }
+  ]
+}

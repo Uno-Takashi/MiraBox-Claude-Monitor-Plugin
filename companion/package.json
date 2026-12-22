@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Lets Node.js run the tests of this Claude Code mod (node --test companion/test); Claude Code does not need it."
+}

@@ -1,8 +1,8 @@
 # Feasibility
 
 Checked on 2026-12-22 for the Claude Monitor plugin for MiraBox Stream Dock, an unofficial plugin that is not
-affiliated with or endorsed by Anthropic. Proposed verdict: **Go with limits**, waiting for the user's decision
-(see [Decisions for the user](#decisions-for-the-user)).
+affiliated with or endorsed by Anthropic. Verdict: **Go with limits**, approved by the user on 2026-12-22 (see
+[Decisions](#decisions)).
 
 ## Summary
 
@@ -172,28 +172,30 @@ noted, not read.
   Anthropic's colours (no terracotta orange). Whether to keep "Claude" in the display name is the user's call
   (see below).
 
-## Decisions for the user
+## Decisions
 
-1. **Verdict**: Go / Go with limits (proposed) / Stop.
-2. **Plan-usage source** (several can be combined):
-   - (a) The status line bridge: official, terminal only.
-   - (b) A companion Claude Code mod: official, covers the terminal, the VS Code panel and the Desktop Code tab;
-     it is a second component to build and install.
-   - (c) `/usage` through your own `claude`: official but experimental; the plugin starts Claude Code
-     periodically; needs your consent.
-   - Recommendation: (a) + (b) first, (c) as an opt-in fallback.
-3. **Undocumented local files**: allow the transcripts (tokens and cost per day) and the session registry
-   (busy / waiting / idle) as opt-in sources? Or use only hooks and `claude agents --json` for activity?
-4. **Credentials**:
-   - Consent to a one-time read-only probe of `claude -p "/usage" --output-format stream-json` with your account
-     (through Claude Code itself)?
-   - Include the Admin API source now, later or never? It needs an organization admin key with full
-     organization rights.
-5. **Bridge transport for WSL**: files in a Windows folder (proposed; works in NAT mode), or switch WSL to
-   mirrored networking and use HTTP.
-6. **Name**: keep "Claude Monitor" as the display name with the unofficial notice, or choose a name without the
-   mark (for example "AI Usage Monitor for Stream Dock")? The repository name is already set.
-7. **Actions, icons, colours and control-bar layout**: see `docs/plan.md` and `docs/design.md`.
+Made by the user on 2026-12-22, from the options this report listed:
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Verdict | **Go with limits** |
+| 2 | Plan-usage sources | **(a) the status line bridge and (b) the companion Claude Code mod**, both official. Nothing else is built |
+| 3 | Undocumented local files (transcripts, session registry) | **Not used** |
+| 4 | Credentials | **None.** No `/usage` runs through the user's `claude` (S3), no Admin API (S9), never OAuth tokens or cookies (S10, S11) |
+| 5 | Bridge transport for WSL | **Files in a Windows folder** (the plugin's inbox under `%LOCALAPPDATA%`), written through `/mnt/c`; no networking change |
+| 6 | Display name | **"Claude Monitor (Unofficial)"**. Every description says it is unofficial and not affiliated with or endorsed by Anthropic; no Anthropic or Claude logo |
+| 7 | Design | Icon family **geometric**, control-bar layout **A "number and bar"**, usage key face **B "number and bar"**, themes **mono** (default) plus **status** and **accent** (see `docs/design.md`) |
+
+Considered and not built, so a later version can revisit them with the user:
+
+- S3, `/usage` through the user's own `claude`: experimental, and it means starting Claude Code periodically.
+- S4, hooks: activity comes from the mod's `session.state` instead. Hooks would cover Desktop WSL sessions, where mods
+  do not run.
+- S5, `claude agents --json`: needs a `claude` binary on the path of every environment.
+- S6 and S7, the session registry and transcripts: undocumented formats, and transcripts hold conversations.
+- S8, OpenTelemetry: no plan limits, and it would need networking from WSL.
+- S9, the Admin API: needs an organization admin key with full rights.
+- S10 and S11, the OAuth usage endpoint and claude.ai cookies: rejected under Anthropic's terms.
 
 ## Open questions
 

@@ -1,7 +1,8 @@
 # Integration plan: Claude Monitor plugin for MiraBox Stream Dock
 
-Proposed on 2026-12-22. **Not yet confirmed by the user.** Unofficial; not affiliated with or endorsed by
-Anthropic. The feasibility report is [feasibility.md](feasibility.md); the design candidates are in
+Proposed on 2026-12-22 and confirmed by the user the same day, with the decisions recorded in
+[feasibility.md](feasibility.md#decisions): only the status line bridge and the companion Claude Code mod are built.
+Unofficial; not affiliated with or endorsed by Anthropic. The feasibility report is [feasibility.md](feasibility.md); the design candidates are in
 [design.md](design.md).
 
 ## Goal

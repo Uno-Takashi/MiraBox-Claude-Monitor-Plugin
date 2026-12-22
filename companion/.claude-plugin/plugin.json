@@ -1,0 +1,20 @@
+{
+  "name": "claude-monitor-bridge",
+  "version": "0.1.0",
+  "description": "Unofficial; not affiliated with or endorsed by Anthropic. A mod that writes your plan usage (5-hour and weekly windows) and each session's cost, context and state (working, waiting for you, idle) to the inbox folder of the Claude Monitor (Unofficial) MiraBox Stream Dock plugin. Local files only: nothing is sent anywhere, and no prompt, message or file is read.",
+  "author": {
+    "name": "Uno-Takashi"
+  },
+  "homepage": "https://github.com/Uno-Takashi/MiraBox-Claude-Monitor-Plugin",
+  "repository": "https://github.com/Uno-Takashi/MiraBox-Claude-Monitor-Plugin",
+  "license": "MIT",
+  "keywords": ["stream-dock", "mirabox", "usage", "status", "unofficial"],
+  "userConfig": {
+    "inbox": {
+      "type": "string",
+      "title": "Inbox folder",
+      "description": "The folder the Claude Monitor Stream Dock plugin reads (`claude-monitor mod` prints it; in WSL it is the Windows folder under /mnt/c). Leave empty to use the folder `claude-monitor bridge install` recorded, or %LOCALAPPDATA%\\ClaudeMonitorStreamDock\\inbox on Windows.",
+      "default": ""
+    }
+  }
+}

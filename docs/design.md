@@ -1,6 +1,6 @@
 # Design decisions
 
-Round 1 candidates, made on 2026-12-22. **Nothing is chosen yet**: the user picks at each stage. The plugin is
+Round 1 candidates were made on 2026-12-22, and the user chose from them the same day (see each section). The plugin is
 unofficial: no Anthropic or Claude logo, no spark or asterisk shapes, and no terracotta orange anywhere. The
 motifs are generic (a gauge, a ring meter, a terminal window).
 
@@ -30,7 +30,8 @@ Parts marked `class="accent"` take the second colour in the colour treatments: t
 ring, the working dots and the exclamation mark. Every candidate passes
 `svg-tools.mjs check design/icons` (no errors, no warnings).
 
-Chosen: **pending**. The sheet shows each icon at 144x144 with its 72x72 actions-list size below.
+Chosen: **P-T, geometric**, used in white for the plugin, category and action-list icons. The sheet shows each icon
+at 144x144 with its 72x72 actions-list size below.
 
 Still to draw after the choice: the category icon at 56x56 (from the plugin icon, simplified if needed) and the
 "offline" sessions picture (the `off` treatment).
@@ -47,8 +48,9 @@ Round 2 (colour, provisional family **rounded**, picked only to show the treatme
 | AC-AI | usage | mint |
 | AJ-AP | sessions, waiting | mint |
 
-The treatments can be redone in minutes for whichever family is chosen. Chosen: **pending**. Off state: the
-`off` column (`#5a5a5a` on `#111418`).
+These treatments only showed what colour does; the user chose the geometric family in white. The coloured themes
+(below) colour the sessions key's working dots and exclamation mark: amber for waiting in `status`, the accent sky
+blue `#38bdf8` in `accent`.
 
 ## Control bar
 
@@ -98,7 +100,8 @@ Notes from looking at the sheets:
 - Layout C has no caption space, so its title changes to "NEAR LIMIT" or "LIMIT".
 - Layout B's right column is narrow: captions must stay under about 12 characters.
 
-Chosen layout: **pending**. Themes offered besides `mono`: **pending** (status, accent, both or none).
+Chosen layout: **A "number and bar"**. Themes offered besides `mono`: **both `status` and `accent`**, selectable
+per action.
 
 ## Usage key face
 
@@ -107,7 +110,7 @@ columns are layout A "ring" (mono, status, accent), then layout B "number and ba
 Sources: `design/key-a.svg`, `design/key-b.svg`, `design/states-key.json`. The 72x72 copies under each tile
 come from the sheet tool and do not matter for key faces.
 
-Chosen: **pending**.
+Chosen: **B "number and bar"** (columns D-F).
 
 ## Regenerating
 
