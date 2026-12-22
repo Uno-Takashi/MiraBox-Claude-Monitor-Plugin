@@ -64,14 +64,15 @@ export function buildRecord({ sessionId, environment, surface, model, measure, m
 }
 
 /**
- * Whether `path` is absolute where this session runs. Claude Code resolves a relative path under the session's working
- * folder, which would put `inbox/mod/...` into every project. Linux, macOS and WSL: `/...` (a Windows path such as
- * `C:\\...` is not a path in WSL). Windows: `X:\\...`, `X:/...` or a UNC path `\\\\server\\share`.
+ * Whether `path` is a local absolute path where this session runs. Claude Code resolves a relative path under the
+ * session's working folder, which would put `inbox/mod/...` into every project, and its file calls refuse network
+ * locations. Linux, macOS and WSL: `/...` (a Windows path such as `C:\\...` is not a path in WSL). Windows: `X:\\...` or
+ * `X:/...`; a path that starts with `\\\\` or `//` (a share, `\\\\?\\`, `\\\\.\\`) is not used.
  */
 export function isAbsolute(path, env) {
   if (typeof path !== "string" || !path) return false
   if (env.OS === "Windows_NT" && !env.WSL_DISTRO_NAME) {
-    return /^[A-Za-z]:[\\/]/.test(path) || /^[\\/]{2}[^\\/]+[\\/][^\\/]+/.test(path)
+    return /^[A-Za-z]:[\\/]/.test(path)
   }
   return path.startsWith("/")
 }
@@ -88,7 +89,7 @@ export async function resolveInbox($, options, report = () => {}) {
   const usable = (path, where) => {
     if (isAbsolute(path, env)) return true
     report(
-      `claude-monitor-bridge: the inbox ${where} (${path}) is not an absolute path here, so it is not used. ` +
+      `claude-monitor-bridge: the inbox ${where} (${path}) is not a local absolute path here, so it is not used. ` +
         "Paste the folder `claude-monitor mod` prints on this machine.",
     )
     return false

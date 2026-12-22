@@ -248,18 +248,21 @@ test("environment names", () => {
   assert.equal(environmentName({}), "linux")
 })
 
-test("absolute paths: /... on Linux, macOS and WSL; X:\\ or UNC on Windows", () => {
+test("absolute paths: /... on Linux, macOS and WSL; X:\\ on Windows, never a network or device path", () => {
   const windows = { OS: "Windows_NT" }
   const wsl = { WSL_DISTRO_NAME: "Ubuntu", OS: "Windows_NT" }
   assert.ok(isAbsolute("/home/me/inbox", {}) && isAbsolute("/mnt/c/Users/me/inbox", wsl))
   assert.ok(isAbsolute("C:\\Users\\me\\inbox", windows) && isAbsolute("C:/Users/me", windows))
-  assert.ok(isAbsolute("\\\\server\\share\\inbox", windows) && isAbsolute("//server/share", windows))
   for (const [path, env] of [
     ["C:\\Users\\me\\inbox", wsl], // a Windows path pasted into Claude Code in WSL
     ["~/inbox", {}],
     ["%LOCALAPPDATA%\\ClaudeMonitorStreamDock\\inbox", windows],
     ["inbox", {}],
     ["/rooted-on-the-drive", windows],
+    ["\\\\server\\share\\inbox", windows], // the mods API's file calls refuse network locations
+    ["//server/share/inbox", windows],
+    ["\\\\?\\C:\\Users\\me\\inbox", windows],
+    ["\\\\.\\C:\\inbox", windows],
     ["", {}],
     [null, {}],
   ]) {
@@ -278,7 +281,7 @@ test("a relative inbox is never written inside the project, the next place is us
     assert.deepEqual(await readdir(project), []) // nothing like `C:\Users\...\inbox/mod/` in the project
     assert.equal(JSON.parse(await readFile(join(inbox, "mod", "sess-1.json"), "utf8")).state.status, "idle")
     assert.equal(wsl.logged.length, 1)
-    assert.match(wsl.logged[0], /not an absolute path/)
+    assert.match(wsl.logged[0], /not a local absolute path/)
 
     const home = fake({ cwd: project, env: { HOME: "/nonexistent-home" } })
     await load({ inbox: "~/inbox" }).fire(home.$, "session.state", { status: "busy" })
@@ -336,4 +339,12 @@ test("session.end marks the session the event names, even when $.session.id() al
   } finally {
     await rm(inbox, { recursive: true, force: true })
   }
+})
+
+test("a network inbox on Windows is reported and the plugin's own folder is used", async () => {
+  const logged = []
+  const windows = fake({ env: { OS: "Windows_NT", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" } }).$
+  const inbox = await resolveInbox(windows, { inbox: "\\\\nas\\share\\inbox" }, (text) => logged.push(text))
+  assert.equal(inbox, "C:\\Users\\me\\AppData\\Local/ClaudeMonitorStreamDock/inbox")
+  assert.equal(logged.length, 1)
 })

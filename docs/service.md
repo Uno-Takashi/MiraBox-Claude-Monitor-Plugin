@@ -101,7 +101,8 @@ the new id at the next event and starts a fresh record for it (the old one stays
 the `inbox` option (`userConfig`), else `CLAUDE_MONITOR_INBOX`, else `inbox` in
 `<CLAUDE_CONFIG_DIR or ~/.claude>/claude-monitor/bridge.json`, else `%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`;
 without one it writes nothing. Only an absolute path is used: `/...` on Linux, macOS and in WSL (a pasted Windows path
-is no path there), `X:\...`, `X:/...` or `\\server\share` on Windows. Claude Code resolves a relative path under the
+is no path there), `X:\...` or `X:/...` on Windows; a network or device path (`\\server\share`, `//server`,
+`\\?\`, `\\.\`) is not used either, as Claude Code's file calls refuse network locations. Claude Code resolves a relative path under the
 session's working folder, so `~/...` or `%LOCALAPPDATA%\...` would create folders inside the project; such a value is
 skipped (the next place is tried) and reported once as a line in the transcript, which is not sent to the model.
 
