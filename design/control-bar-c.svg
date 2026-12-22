@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112" width="176" height="112">
+  <!-- Layout C "two meters": a title and the sessions' activity on top, then two rows (the 5-hour and the weekly
+       window by default; turning the knob switches the pair), each with name, share, bar and time to reset.
+       bar1 and bar2 are pixel widths (0 to 66). Row 1 takes the state's tone; row 2 takes the theme's "normal"
+       colour, "near" with the flag wkNear, "offline" with the flag off. -->
+  <rect width="176" height="112" fill="{{bg}}"/>
+  <text x="14" y="26" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="14" fill="{{fg}}">{{title}}</text>
+  {{#attention}}<circle cx="104" cy="21" r="7" fill="{{attention}}"/><rect x="103" y="16" width="2" height="6.5" fill="{{bg}}"/><rect x="103" y="24" width="2" height="2" fill="{{bg}}"/>{{/attention}}
+  <text x="162" y="26" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{#attention}}{{attention}}{{/attention}}{{^attention}}{{fg}}{{/attention}}">{{activity}}</text>
+  <text x="14" y="59" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="{{fg}}">{{name1}}</text>
+  <text x="88" y="61" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="21" fill="{{valueColor}}">{{val1}}</text>
+  <rect x="96" y="46" width="66" height="6" rx="3" fill="{{dim}}"/>
+  <rect x="96" y="46" width="{{bar1}}" height="6" rx="3" fill="{{tone}}"/>
+  <text x="162" y="66" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{fg}}">{{reset1}}</text>
+  <text x="14" y="94" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="{{fg}}">{{name2}}</text>
+  <text x="88" y="96" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="21" fill="{{valueColor}}">{{val2}}</text>
+  <rect x="96" y="81" width="66" height="6" rx="3" fill="{{dim}}"/>
+  <rect x="96" y="81" width="{{bar2}}" height="6" rx="3" fill="{{#off}}{{offline}}{{/off}}{{^off}}{{#wkNear}}{{near}}{{/wkNear}}{{^wkNear}}{{normal}}{{/wkNear}}{{/off}}"/>
+  <text x="162" y="101" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{fg}}">{{reset2}}</text>
+</svg>

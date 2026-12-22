@@ -1,0 +1,19 @@
+{
+  "name": "claude-monitor-unofficial",
+  "owner": {
+    "name": "Uno-Takashi"
+  },
+  "metadata": {
+    "description": "The companion Claude Code mod of Claude Monitor (Unofficial), a MiraBox Stream Dock plugin. Not affiliated with or endorsed by Anthropic.",
+    "version": "0.1.0"
+  },
+  "plugins": [
+    {
+      "name": "claude-monitor-bridge",
+      "source": "./companion",
+      "description": "Unofficial. Writes plan usage and session state to the Claude Monitor Stream Dock plugin's inbox folder. Local files only.",
+      "version": "0.1.0",
+      "license": "MIT"
+    }
+  ]
+}

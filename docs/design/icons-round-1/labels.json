@@ -1,0 +1,102 @@
+[
+  {
+    "label": "A",
+    "file": "design/icons/plugin/outline.svg"
+  },
+  {
+    "label": "B",
+    "file": "design/icons/usage/outline.svg"
+  },
+  {
+    "label": "C",
+    "file": "design/icons/sessions/outline-idle.svg"
+  },
+  {
+    "label": "D",
+    "file": "design/icons/sessions/outline-busy.svg"
+  },
+  {
+    "label": "E",
+    "file": "design/icons/sessions/outline-waiting.svg"
+  },
+  {
+    "label": "F",
+    "file": "design/icons/plugin/filled.svg"
+  },
+  {
+    "label": "G",
+    "file": "design/icons/usage/filled.svg"
+  },
+  {
+    "label": "H",
+    "file": "design/icons/sessions/filled-idle.svg"
+  },
+  {
+    "label": "I",
+    "file": "design/icons/sessions/filled-busy.svg"
+  },
+  {
+    "label": "J",
+    "file": "design/icons/sessions/filled-waiting.svg"
+  },
+  {
+    "label": "K",
+    "file": "design/icons/plugin/rounded.svg"
+  },
+  {
+    "label": "L",
+    "file": "design/icons/usage/rounded.svg"
+  },
+  {
+    "label": "M",
+    "file": "design/icons/sessions/rounded-idle.svg"
+  },
+  {
+    "label": "N",
+    "file": "design/icons/sessions/rounded-busy.svg"
+  },
+  {
+    "label": "O",
+    "file": "design/icons/sessions/rounded-waiting.svg"
+  },
+  {
+    "label": "P",
+    "file": "design/icons/plugin/geometric.svg"
+  },
+  {
+    "label": "Q",
+    "file": "design/icons/usage/geometric.svg"
+  },
+  {
+    "label": "R",
+    "file": "design/icons/sessions/geometric-idle.svg"
+  },
+  {
+    "label": "S",
+    "file": "design/icons/sessions/geometric-busy.svg"
+  },
+  {
+    "label": "T",
+    "file": "design/icons/sessions/geometric-waiting.svg"
+  },
+  {
+    "label": "U",
+    "file": "design/icons/plugin/dots.svg"
+  },
+  {
+    "label": "V",
+    "file": "design/icons/usage/dots.svg"
+  },
+  {
+    "label": "W",
+    "file": "design/icons/sessions/dots-idle.svg"
+  },
+  {
+    "label": "X",
+    "file": "design/icons/sessions/dots-busy.svg"
+  },
+  {
+    "label": "Y",
+    "file": "design/icons/sessions/dots-waiting.svg"
+  }
+]

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Claude Code itself
+    url: https://github.com/anthropics/claude-code/issues
+    about: This plugin is unofficial and not affiliated with or endorsed by Anthropic; report Claude Code's own problems there.

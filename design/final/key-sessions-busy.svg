@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <g fill="none" stroke="currentColor" stroke-width="6" stroke-linejoin="miter" stroke-linecap="square">
+    <rect x="19" y="29" width="106" height="86" rx="0"/>
+    <path d="M19 46 H125"/>
+    <path d="M36 64 L50 77 L36 90"/>
+  </g>
+  <rect fill="currentColor" x="16" y="26" width="112" height="20"/>
+  <g class="accent" fill="currentColor"><rect x="60" y="78" width="12" height="12"/><rect x="79" y="78" width="12" height="12"/><rect x="98" y="78" width="12" height="12"/></g>
+</svg>

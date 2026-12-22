@@ -1,0 +1,170 @@
+[
+  {
+    "label": "A",
+    "file": "design/colour/sky/sky-plugin-rounded-mono.svg"
+  },
+  {
+    "label": "B",
+    "file": "design/colour/sky/sky-plugin-rounded-flat.svg"
+  },
+  {
+    "label": "C",
+    "file": "design/colour/sky/sky-plugin-rounded-duotone.svg"
+  },
+  {
+    "label": "D",
+    "file": "design/colour/sky/sky-plugin-rounded-gradient.svg"
+  },
+  {
+    "label": "E",
+    "file": "design/colour/sky/sky-plugin-rounded-pastel.svg"
+  },
+  {
+    "label": "F",
+    "file": "design/colour/sky/sky-plugin-rounded-neon.svg"
+  },
+  {
+    "label": "G",
+    "file": "design/colour/sky/sky-plugin-rounded-off.svg"
+  },
+  {
+    "label": "H",
+    "file": "design/colour/sky/sky-usage-rounded-mono.svg"
+  },
+  {
+    "label": "I",
+    "file": "design/colour/sky/sky-usage-rounded-flat.svg"
+  },
+  {
+    "label": "J",
+    "file": "design/colour/sky/sky-usage-rounded-duotone.svg"
+  },
+  {
+    "label": "K",
+    "file": "design/colour/sky/sky-usage-rounded-gradient.svg"
+  },
+  {
+    "label": "L",
+    "file": "design/colour/sky/sky-usage-rounded-pastel.svg"
+  },
+  {
+    "label": "M",
+    "file": "design/colour/sky/sky-usage-rounded-neon.svg"
+  },
+  {
+    "label": "N",
+    "file": "design/colour/sky/sky-usage-rounded-off.svg"
+  },
+  {
+    "label": "O",
+    "file": "design/colour/sky/sky-waiting-rounded-mono.svg"
+  },
+  {
+    "label": "P",
+    "file": "design/colour/sky/sky-waiting-rounded-flat.svg"
+  },
+  {
+    "label": "Q",
+    "file": "design/colour/sky/sky-waiting-rounded-duotone.svg"
+  },
+  {
+    "label": "R",
+    "file": "design/colour/sky/sky-waiting-rounded-gradient.svg"
+  },
+  {
+    "label": "S",
+    "file": "design/colour/sky/sky-waiting-rounded-pastel.svg"
+  },
+  {
+    "label": "T",
+    "file": "design/colour/sky/sky-waiting-rounded-neon.svg"
+  },
+  {
+    "label": "U",
+    "file": "design/colour/sky/sky-waiting-rounded-off.svg"
+  },
+  {
+    "label": "V",
+    "file": "design/colour/mint/mint-plugin-rounded-mono.svg"
+  },
+  {
+    "label": "W",
+    "file": "design/colour/mint/mint-plugin-rounded-flat.svg"
+  },
+  {
+    "label": "X",
+    "file": "design/colour/mint/mint-plugin-rounded-duotone.svg"
+  },
+  {
+    "label": "Y",
+    "file": "design/colour/mint/mint-plugin-rounded-gradient.svg"
+  },
+  {
+    "label": "Z",
+    "file": "design/colour/mint/mint-plugin-rounded-pastel.svg"
+  },
+  {
+    "label": "AA",
+    "file": "design/colour/mint/mint-plugin-rounded-neon.svg"
+  },
+  {
+    "label": "AB",
+    "file": "design/colour/mint/mint-plugin-rounded-off.svg"
+  },
+  {
+    "label": "AC",
+    "file": "design/colour/mint/mint-usage-rounded-mono.svg"
+  },
+  {
+    "label": "AD",
+    "file": "design/colour/mint/mint-usage-rounded-flat.svg"
+  },
+  {
+    "label": "AE",
+    "file": "design/colour/mint/mint-usage-rounded-duotone.svg"
+  },
+  {
+    "label": "AF",
+    "file": "design/colour/mint/mint-usage-rounded-gradient.svg"
+  },
+  {
+    "label": "AG",
+    "file": "design/colour/mint/mint-usage-rounded-pastel.svg"
+  },
+  {
+    "label": "AH",
+    "file": "design/colour/mint/mint-usage-rounded-neon.svg"
+  },
+  {
+    "label": "AI",
+    "file": "design/colour/mint/mint-usage-rounded-off.svg"
+  },
+  {
+    "label": "AJ",
+    "file": "design/colour/mint/mint-waiting-rounded-mono.svg"
+  },
+  {
+    "label": "AK",
+    "file": "design/colour/mint/mint-waiting-rounded-flat.svg"
+  },
+  {
+    "label": "AL",
+    "file": "design/colour/mint/mint-waiting-rounded-duotone.svg"
+  },
+  {
+    "label": "AM",
+    "file": "design/colour/mint/mint-waiting-rounded-gradient.svg"
+  },
+  {
+    "label": "AN",
+    "file": "design/colour/mint/mint-waiting-rounded-pastel.svg"
+  },
+  {
+    "label": "AO",
+    "file": "design/colour/mint/mint-waiting-rounded-neon.svg"
+  },
+  {
+    "label": "AP",
+    "file": "design/colour/mint/mint-waiting-rounded-off.svg"
+  }
+]

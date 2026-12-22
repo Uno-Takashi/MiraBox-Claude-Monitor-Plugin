@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="butt" d="M40.82 84 L28.7 91 M36 66 L22 66 M40.82 48 L28.7 41 M54 34.82 L47 22.7 M72 30 L72 16 M90 34.82 L97 22.7 M103.18 48 L115.3 41 M108 66 L122 66 M103.18 84 L115.3 91"/>
+  <path fill="none" stroke="currentColor" stroke-width="6" d="M58 104 L68 112 L58 120 M72 120 H88"/>
+  <path class="accent" fill="currentColor" d="M67.4 62.14 L92.57 41.49 L76.6 69.86 Z"/>
+  <rect class="accent" fill="currentColor" x="65" y="59" width="14" height="14"/>
+</svg>
