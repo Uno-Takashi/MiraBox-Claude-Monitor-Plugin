@@ -33,8 +33,8 @@ The plugin's own folder for incoming readings:
 Layout and handling (`adapters/inbox/files.py`):
 
 - `statusline/<environment>--<session id>.json`: written by the status line bridge, overwritten on every status
-  line update. `<environment>`: `wsl-<distribution>`, `windows`, `linux`, `darwin`, or the lower-cased `uname -s`
-  (Git Bash: `mingw64_nt-...`).
+  line update. `<environment>`: `wsl-<distribution>`, `windows` (Git Bash, MSYS, Cygwin and the PowerShell bridge),
+  `linux`, `darwin`, or the lower-cased `uname -s` of another system.
 - `mod/<session id>.json`: written by the companion mod.
 - The plugin reads both folders every 2 seconds while one of its actions is on screen, only `*.json` files up to
   256 KiB, parses a file again only when its size or modification time changed, keeps the last reading of a file it

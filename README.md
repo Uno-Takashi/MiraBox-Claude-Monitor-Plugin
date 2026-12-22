@@ -136,7 +136,9 @@ The settings page also shows where the inbox is and how fresh each bridge's last
 
 - **5-hour / weekly**: Claude Code's `rate_limits` (status line) or `rateLimits` (mod): the share of the plan's
   window used, 0 to 100 %, and when it resets. The windows are shared by every Claude surface, so readings from all
-  sessions are combined: the latest window, its highest share (usage only grows within a window). A window that has
+  sessions are combined: the latest window, its highest share (usage only grows within a window). This assumes every
+  environment is signed in with **one Claude account**; with different accounts (say Windows and WSL), the plugin
+  shows the higher share of each window, not each account's. A window that has
   reset is dropped until the next reading. A share not measured again for 15 minutes is dimmed and shows its age;
   the time until the reset stays correct.
 - **Context**: how full the context window of the most recently active session is.

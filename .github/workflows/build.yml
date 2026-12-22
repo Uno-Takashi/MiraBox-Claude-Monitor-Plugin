@@ -3,7 +3,7 @@ name: Build
 # Builds the release files on each system (PyInstaller does not cross-compile) and assembles them:
 # - the MiraBox Stream Dock plugin zip, with the Windows exe and the macOS binary
 # - the command line for Windows, macOS and Linux
-# Called by ci.yml (every push) and release.yml (tags). The companion Claude Code mod is not built: Claude Code
+# Called by ci.yml (pushes to main, pull requests) and release.yml (tags). The companion Claude Code mod is not built: Claude Code
 # installs it from this repository's marketplace.
 on:
   workflow_call:

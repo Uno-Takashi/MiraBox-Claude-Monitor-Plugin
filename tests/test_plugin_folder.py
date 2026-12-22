@@ -44,3 +44,4 @@ def test_the_settings_pages_offer_what_the_code_reads():
     for value in ("five_hour", "seven_day", "context", "today", '"mono"', '"status"', '"accent"', '"80"'):
         assert value in usage
     assert 'data-setting="theme"' in (FOLDER / "propertyInspector" / "sessions.html").read_text(encoding="utf-8")
+    assert "assuming one Claude account" in usage  # readings of all sessions are combined

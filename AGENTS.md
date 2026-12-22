@@ -30,7 +30,7 @@ Building: `uv run pyinstaller --noconfirm main.spec` (the plugin, on Windows or 
 and `uv run pyinstaller --noconfirm cli.spec` (the command line, on Windows, macOS or Linux; then
 `scripts/cli_smoke.py`); `scripts/licenses.py` writes the full licence texts of what the binaries bundle and
 `scripts/package.py plugin|cli` makes the archives. CI runs the checks (`.github/workflows/test.yml`) and builds
-everything (`build.yml`) on every push; a `v*` tag runs both again and publishes a release (`release.yml`).
+everything (`build.yml`) on pushes to `main` and on pull requests; a `v*` tag runs both again and publishes a release (`release.yml`).
 
 Environment: `.devcontainer/` (on the simulator, `CLAUDE_MONITOR_SIMULATOR=normal`). Periodic maintenance:
 `.claude/skills/maintenance/SKILL.md` (`/maintenance`). Publishing a version: `.claude/skills/release/SKILL.md`
