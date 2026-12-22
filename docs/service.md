@@ -87,7 +87,7 @@ Written by `companion/hooks/register.js`:
 | `cost_usd` | `session.measure`: `cost.usd` | "an estimate, not the bill" |
 | `context_percent` | `session.measure`: `context.percent` | |
 | `state` | `session.state`: `status` (`busy`, `waiting`, `idle`), `waitingFor`; `since` = when the status changed | |
-| `ended` | `session.end` | an ended session no longer counts |
+| `ended` | `session.end`, for the session the event names (`e.sessionId`) | an ended session no longer counts |
 
 The mod hooks only `session.start`, `session.measure`, `session.state` and `session.end`, passes every event on
 unchanged (also when its own work fails), writes one record at a time, and never reads prompts, messages, tool calls
@@ -95,7 +95,10 @@ or project files. A `/clear` or a resume goes on under a new session id without 
 the new id at the next event and starts a fresh record for it (the old one stays `ended`). Its inbox:
 the `inbox` option (`userConfig`), else `CLAUDE_MONITOR_INBOX`, else `inbox` in
 `<CLAUDE_CONFIG_DIR or ~/.claude>/claude-monitor/bridge.json`, else `%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`;
-without one it writes nothing.
+without one it writes nothing. Only an absolute path is used: `/...` on Linux, macOS and in WSL (a pasted Windows path
+is no path there), `X:\...`, `X:/...` or `\\server\share` on Windows. Claude Code resolves a relative path under the
+session's working folder, so `~/...` or `%LOCALAPPDATA%\...` would create folders inside the project; such a value is
+skipped (the next place is tried) and reported once as a line in the transcript, which is not sent to the model.
 
 ## What the bridge writes
 

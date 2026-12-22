@@ -13,7 +13,7 @@
     "inbox": {
       "type": "string",
       "title": "Inbox folder",
-      "description": "The folder the Claude Monitor Stream Dock plugin reads (`claude-monitor mod` prints it; in WSL it is the Windows folder under /mnt/c). Leave empty to use the folder `claude-monitor bridge install` recorded, or %LOCALAPPDATA%\\ClaudeMonitorStreamDock\\inbox on Windows.",
+      "description": "The absolute path of the folder the Claude Monitor Stream Dock plugin reads: run `claude-monitor mod` on this machine and paste the path it prints (in WSL it starts with /mnt/c/). Leave it empty to use the folder `claude-monitor bridge install` recorded, or, on Windows, the plugin's own folder. A path that is not absolute is not used.",
       "default": ""
     }
   }

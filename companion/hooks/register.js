@@ -11,8 +11,8 @@
 // the next event and starts a fresh record for it. Every hook passes its event on, whatever happens here.
 // It never reads prompts, messages, tool calls or project files, and it makes no network request. The inbox comes
 // from the plugin's `inbox` option, else CLAUDE_MONITOR_INBOX, else the bridge.json that `claude-monitor bridge
-// install` wrote into the Claude Code configuration folder, else %LOCALAPPDATA% on Windows; without one it does
-// nothing.
+// install` wrote into the Claude Code configuration folder, else %LOCALAPPDATA% on Windows. Only an absolute path is
+// used (Claude Code would put a relative one inside the session's project); without one the mod does nothing.
 
 export const FORMAT = 1
 const ID = /^[A-Za-z0-9_.-]{1,100}$/
@@ -63,24 +63,55 @@ export function buildRecord({ sessionId, environment, surface, model, measure, m
   }
 }
 
-/** The inbox folder, or null when none is known (see the header). */
-export async function resolveInbox($, options) {
+/**
+ * Whether `path` is absolute where this session runs. Claude Code resolves a relative path under the session's working
+ * folder, which would put `inbox/mod/...` into every project. Linux, macOS and WSL: `/...` (a Windows path such as
+ * `C:\\...` is not a path in WSL). Windows: `X:\\...`, `X:/...` or a UNC path `\\\\server\\share`.
+ */
+export function isAbsolute(path, env) {
+  if (typeof path !== "string" || !path) return false
+  if (env.OS === "Windows_NT" && !env.WSL_DISTRO_NAME) {
+    return /^[A-Za-z]:[\\/]/.test(path) || /^[\\/]{2}[^\\/]+[\\/][^\\/]+/.test(path)
+  }
+  return path.startsWith("/")
+}
+
+/**
+ * The inbox folder, or null when none is known (see the header). A place that is set but not absolute is skipped,
+ * and `report` says so.
+ */
+export async function resolveInbox($, options, report = () => {}) {
+  const env = {
+    WSL_DISTRO_NAME: await $.env.get("WSL_DISTRO_NAME"),
+    OS: await $.env.get("OS"),
+  }
+  const usable = (path, where) => {
+    if (isAbsolute(path, env)) return true
+    report(
+      `claude-monitor-bridge: the inbox ${where} (${path}) is not an absolute path here, so it is not used. ` +
+        "Paste the folder `claude-monitor mod` prints on this machine.",
+    )
+    return false
+  }
   const given = typeof options?.inbox === "string" ? options.inbox.trim() : ""
-  if (given) return given
+  if (given && usable(given, "option")) return given
   const fromEnv = await $.env.get("CLAUDE_MONITOR_INBOX")
-  if (fromEnv) return fromEnv
+  if (fromEnv && usable(fromEnv, "in CLAUDE_MONITOR_INBOX")) return fromEnv
   const home = (await $.env.get("HOME")) || (await $.env.get("USERPROFILE"))
   const configDir = (await $.env.get("CLAUDE_CONFIG_DIR")) || (home ? join(home, ".claude") : null)
-  if (configDir) {
+  if (configDir && isAbsolute(configDir, env)) {
     try {
       const state = JSON.parse(await $.fs.read(join(configDir, "claude-monitor", "bridge.json")))
-      if (state && typeof state.inbox === "string" && state.inbox) return state.inbox
+      if (state && typeof state.inbox === "string" && state.inbox && usable(state.inbox, "in bridge.json")) {
+        return state.inbox
+      }
     } catch {
       // no bridge installed, or an unreadable file: try the next place
     }
   }
   const local = await $.env.get("LOCALAPPDATA")
-  return local ? join(local, "ClaudeMonitorStreamDock", "inbox") : null
+  const fallback = local ? join(local, "ClaudeMonitorStreamDock", "inbox") : null
+  return fallback && isAbsolute(fallback, env) ? fallback : null
 }
 
 async function environment($) {
@@ -103,6 +134,20 @@ export function register(on, options = {}) {
   const s = { id: null, inbox: undefined, environment: null, surface: null, model: null }
   Object.assign(s, { measure: null, measuredAt: null, state: { status: "idle" }, since: null, ended: false })
   let queue = Promise.resolve()
+  const reported = new Set()
+
+  // A line in the transcript (not sent to the model), once per message.
+  function reporter($) {
+    return (text) => {
+      if (reported.has(text)) return
+      reported.add(text)
+      try {
+        $.ui?.log?.(text)
+      } catch {
+        // a surface that cannot show it: nothing else to do
+      }
+    }
+  }
 
   // The session this process works for now; a new id (after /clear or a resume) starts a fresh record.
   async function bind($) {
@@ -113,11 +158,15 @@ export function register(on, options = {}) {
       s.since = await $.clock.now()
       s.surface = await surfaceOf($)
     }
+    await findInbox($)
+    return s.inbox && s.id
+  }
+
+  async function findInbox($) {
     if (s.inbox === undefined) {
-      s.inbox = await resolveInbox($, options)
+      s.inbox = await resolveInbox($, options, reporter($))
       s.environment = await environment($)
     }
-    return s.inbox && s.id
   }
 
   async function writeNow($) {
@@ -161,7 +210,7 @@ export function register(on, options = {}) {
   on(
     "session.start",
     observe(async ($) => {
-      s.inbox = await resolveInbox($, options) // a new process: look for the inbox again
+      s.inbox = await resolveInbox($, options, reporter($)) // a new process: look for the inbox again
       s.model = await $.session.model()
     }),
   )
@@ -183,10 +232,21 @@ export function register(on, options = {}) {
     }),
   )
 
-  on(
-    "session.end",
-    observe(async () => {
-      s.ended = true
-    }),
-  )
+  // The ending session by the id the event names: inside this hook $.session.id() may already answer the next one.
+  on("session.end", async ($, e, next) => {
+    try {
+      const id = typeof e?.sessionId === "string" && ID.test(e.sessionId) ? e.sessionId : null
+      await findInbox($)
+      if (id && s.inbox && id === s.id) {
+        s.ended = true
+        await write($)
+      } else if (id && s.inbox) {
+        const record = buildRecord({ sessionId: id, environment: s.environment, ended: true, now: await $.clock.now() })
+        await $.fs.write(join(s.inbox, "mod", `${id}.json`), JSON.stringify(record))
+      }
+    } catch {
+      // nothing of this mod may disturb the session
+    }
+    return next(e)
+  })
 }

@@ -2,29 +2,38 @@
 // The fake `$` answers like the mods API types describe (claude-code/mods/types/claude-code.d.ts); every value is
 // made up, and every file goes to a temporary folder.
 import assert from "node:assert/strict"
-import { mkdtemp, readFile, rm, writeFile, mkdir } from "node:fs/promises"
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { isAbsolute as nativeAbsolute, join } from "node:path"
 import { test } from "node:test"
 
-import { buildRecord, environmentName, register, resolveInbox } from "../hooks/register.js"
+import { buildRecord, environmentName, isAbsolute, register, resolveInbox } from "../hooks/register.js"
 
-function fake({ env = {}, id = "sess-1", model = "Opus", surface = "terminal", now = 1_800_000_000_000, failWrites = false } = {}) {
+// Where the tests run decides which paths are absolute (the temporary folders are C:\\... on Windows).
+const PLATFORM_ENV = process.platform === "win32" ? { OS: "Windows_NT" } : {}
+const POSIX_ONLY = { skip: process.platform === "win32" && "uses POSIX paths" }
+
+// `cwd`: the session's working folder. As the mods API documents for $.fs, a relative path is resolved under it.
+function fake({ env = {}, id = "sess-1", model = "Opus", surface = "terminal", now = 1_800_000_000_000, failWrites = false, cwd = null } = {}) {
   const clock = { t: now }
+  const logged = []
+  const where = (path) => (nativeAbsolute(path) || cwd === null ? path : join(cwd, path))
+  const vars = { ...PLATFORM_ENV, ...env }
   const $ = {
-    env: { get: async (name) => env[name] },
+    env: { get: async (name) => vars[name] },
     fs: {
-      read: async (path) => readFile(path, "utf8"),
+      read: async (path) => readFile(where(path), "utf8"),
       write: async (path, text) => {
         if (failWrites) throw new Error("disk full")
-        await mkdir(join(path, ".."), { recursive: true })
-        await writeFile(path, text)
+        await mkdir(join(where(path), ".."), { recursive: true })
+        await writeFile(where(path), text)
       },
     },
     clock: { now: async () => clock.t },
     session: { id: async () => id, model: async () => model, surface: async () => surface },
+    ui: { log: (text) => logged.push(text) },
   }
-  return { $, clock }
+  return { $, clock, logged }
 }
 
 function load(options) {
@@ -55,7 +64,7 @@ test("registers the four session events it needs, and nothing else", () => {
   assert.deepEqual(Object.keys(hooks).sort(), ["session.end", "session.measure", "session.start", "session.state"])
 })
 
-test("a session's start, measurements, state and end are written to <inbox>/mod/<id>.json", async () => {
+test("a session's start, measurements, state and end are written to <inbox>/mod/<id>.json", POSIX_ONLY, async () => {
   const inbox = await temp()
   try {
     const { $, clock } = fake({ env: { WSL_DISTRO_NAME: "Ubuntu 24.04" } })
@@ -93,7 +102,7 @@ test("a session's start, measurements, state and end are written to <inbox>/mod/
     record = JSON.parse(await readFile(file, "utf8"))
     assert.equal(record.state.since, 1_800_000_006_000)
 
-    await fire($, "session.end", { reason: "clear" })
+    await fire($, "session.end", { reason: "clear", sessionId: "sess-1" })
     record = JSON.parse(await readFile(file, "utf8"))
     assert.equal(record.ended, true)
     assert.equal(record.cost_usd, 1.25) // the last figures stay
@@ -149,7 +158,7 @@ test("the record never carries anything but the listed fields", async () => {
   assert.deepEqual(buildRecord({ sessionId: "y", measure: null }).rate_limits, [])
 })
 
-test("the inbox: the option, then CLAUDE_MONITOR_INBOX, then bridge.json, then %LOCALAPPDATA%", async () => {
+test("the inbox: the option, then CLAUDE_MONITOR_INBOX, then bridge.json, then %LOCALAPPDATA%", POSIX_ONLY, async () => {
   const config = await temp()
   try {
     assert.equal(await resolveInbox(fake().$, { inbox: "  /given  " }), "/given")
@@ -162,7 +171,7 @@ test("the inbox: the option, then CLAUDE_MONITOR_INBOX, then bridge.json, then %
     await writeFile(join(home, ".claude", "claude-monitor", "bridge.json"), JSON.stringify({ inbox: "/from-home" }))
     assert.equal(await resolveInbox(fake({ env: { USERPROFILE: home } }).$, {}), "/from-home")
     await writeFile(join(home, ".claude", "claude-monitor", "bridge.json"), "{broken")
-    const windows = fake({ env: { HOME: home, LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local\\" } })
+    const windows = fake({ env: { OS: "Windows_NT", HOME: home, LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local\\" } })
     assert.equal(await resolveInbox(windows.$, {}), "C:\\Users\\me\\AppData\\Local/ClaudeMonitorStreamDock/inbox")
     assert.equal(await resolveInbox(fake().$, undefined), null)
     await rm(home, { recursive: true, force: true })
@@ -237,4 +246,94 @@ test("environment names", () => {
   assert.equal(environmentName({ HOME: "/Users/me" }), "darwin")
   assert.equal(environmentName({ HOME: "/home/me" }), "linux")
   assert.equal(environmentName({}), "linux")
+})
+
+test("absolute paths: /... on Linux, macOS and WSL; X:\\ or UNC on Windows", () => {
+  const windows = { OS: "Windows_NT" }
+  const wsl = { WSL_DISTRO_NAME: "Ubuntu", OS: "Windows_NT" }
+  assert.ok(isAbsolute("/home/me/inbox", {}) && isAbsolute("/mnt/c/Users/me/inbox", wsl))
+  assert.ok(isAbsolute("C:\\Users\\me\\inbox", windows) && isAbsolute("C:/Users/me", windows))
+  assert.ok(isAbsolute("\\\\server\\share\\inbox", windows) && isAbsolute("//server/share", windows))
+  for (const [path, env] of [
+    ["C:\\Users\\me\\inbox", wsl], // a Windows path pasted into Claude Code in WSL
+    ["~/inbox", {}],
+    ["%LOCALAPPDATA%\\ClaudeMonitorStreamDock\\inbox", windows],
+    ["inbox", {}],
+    ["/rooted-on-the-drive", windows],
+    ["", {}],
+    [null, {}],
+  ]) {
+    assert.equal(isAbsolute(path, env), false, String(path))
+  }
+})
+
+test("a relative inbox is never written inside the project, the next place is used and it is reported once", POSIX_ONLY, async () => {
+  const project = await temp()
+  const inbox = await temp()
+  try {
+    const wsl = fake({ cwd: project, env: { WSL_DISTRO_NAME: "Ubuntu", CLAUDE_MONITOR_INBOX: inbox } })
+    const { fire } = load({ inbox: "C:\\Users\\me\\AppData\\Local\\ClaudeMonitorStreamDock\\inbox" })
+    await fire(wsl.$, "session.state", { status: "busy" })
+    await fire(wsl.$, "session.state", { status: "idle" })
+    assert.deepEqual(await readdir(project), []) // nothing like `C:\Users\...\inbox/mod/` in the project
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "sess-1.json"), "utf8")).state.status, "idle")
+    assert.equal(wsl.logged.length, 1)
+    assert.match(wsl.logged[0], /not an absolute path/)
+
+    const home = fake({ cwd: project, env: { HOME: "/nonexistent-home" } })
+    await load({ inbox: "~/inbox" }).fire(home.$, "session.state", { status: "busy" })
+    assert.deepEqual(await readdir(project), []) // no folder named "~" either
+    assert.equal(home.logged.length, 1)
+  } finally {
+    await rm(project, { recursive: true, force: true })
+    await rm(inbox, { recursive: true, force: true })
+  }
+})
+
+test("a relative inbox in CLAUDE_MONITOR_INBOX or bridge.json is skipped too", async () => {
+  const config = await temp()
+  try {
+    await mkdir(join(config, "claude-monitor"), { recursive: true })
+    await writeFile(join(config, "claude-monitor", "bridge.json"), JSON.stringify({ inbox: "relative/inbox" }))
+    const logged = []
+    const $ = fake({ env: { CLAUDE_MONITOR_INBOX: "also-relative", CLAUDE_CONFIG_DIR: config } }).$
+    assert.equal(await resolveInbox($, {}, (text) => logged.push(text)), null)
+    assert.equal(logged.length, 2)
+    const relativeConfig = fake({ env: { CLAUDE_CONFIG_DIR: "cfg" } }).$
+    assert.equal(await resolveInbox(relativeConfig, {}), null) // a relative configuration folder is not read
+    const windows = fake({ env: { OS: "Windows_NT", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" } }).$
+    assert.equal(
+      await resolveInbox(windows, { inbox: "%LOCALAPPDATA%\\ClaudeMonitorStreamDock\\inbox" }),
+      "C:\\Users\\me\\AppData\\Local/ClaudeMonitorStreamDock/inbox",
+    )
+  } finally {
+    await rm(config, { recursive: true, force: true })
+  }
+})
+
+test("session.end marks the session the event names, even when $.session.id() already answers the next one", async () => {
+  const inbox = await temp()
+  try {
+    const { fire } = load({ inbox })
+    const first = fake({ id: "old-1" })
+    await fire(first.$, "session.measure", MEASURE)
+    const during = fake({ id: "new-2" }) // inside the end hook of a /clear
+    await fire(during.$, "session.end", { reason: "clear", sessionId: "old-1" })
+    const old = JSON.parse(await readFile(join(inbox, "mod", "old-1.json"), "utf8"))
+    assert.equal(old.ended, true)
+    assert.equal(old.cost_usd, 1.25)
+    await fire(during.$, "session.state", { status: "busy" })
+    const next = JSON.parse(await readFile(join(inbox, "mod", "new-2.json"), "utf8"))
+    assert.equal(next.ended, false) // the new session is never marked ended
+    assert.equal(next.cost_usd, null)
+
+    const unbound = load({ inbox })
+    await unbound.fire(fake({ id: "x" }).$, "session.end", { reason: "other", sessionId: "never-seen" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "never-seen.json"), "utf8")).ended, true)
+    await unbound.fire(fake().$, "session.end", { reason: "other", sessionId: "../../bad" })
+    await assert.rejects(readFile(join(inbox, "bad.json")))
+    assert.deepEqual(await unbound.fire(fake().$, "session.end", {}), { passed: {} }) // no id: nothing written
+  } finally {
+    await rm(inbox, { recursive: true, force: true })
+  }
 })

@@ -104,8 +104,8 @@ claude plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin
 claude plugin install claude-monitor-bridge@claude-monitor-unofficial
 ```
 
-When Claude Code asks for the **inbox folder** (or later in `/config`), give what `claude-monitor mod` prints (in WSL:
-the Windows folder under `/mnt/c`). Leave it empty to use the folder `claude-monitor bridge install` recorded, or the
+When Claude Code asks for the **inbox folder** (or later in `/config`), paste the absolute path `claude-monitor mod`
+prints on that machine (in WSL: the Windows folder under `/mnt/c`). A path that is not absolute is not used. Leave it empty to use the folder `claude-monitor bridge install` recorded, or the
 Windows inbox when Claude Code runs on Windows. The mod's code is [companion/hooks/register.js](companion/hooks/register.js):
 it hooks four session events and writes one small file per session; it never reads prompts, messages or files.
 
