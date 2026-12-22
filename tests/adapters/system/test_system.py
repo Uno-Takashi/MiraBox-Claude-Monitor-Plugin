@@ -84,7 +84,7 @@ def test_git_bash():
         "D:/tools/bash.exe",
         "C:/Users/me/AppData/Local/Programs/Git/bin/bash.exe",
     }
-    exists = files.__contains__
+    exists = lambda path: Path(path).as_posix() in files  # noqa: E731 - Windows spells them with backslashes
     assert (
         paths.git_bash({"CLAUDE_CODE_GIT_BASH_PATH": "D:/tools/bash.exe"}, lambda n: None, exists)
         == "D:/tools/bash.exe"
