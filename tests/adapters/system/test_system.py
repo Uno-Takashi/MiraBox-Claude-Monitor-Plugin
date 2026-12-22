@@ -21,19 +21,35 @@ def test_the_system_clock():
 
 
 def test_the_inbox_on_each_system():
+    a = paths.absolute  # every inbox is absolute (here, on Linux, a Windows path counts as relative)
     win = paths.plugin_inbox("win32", {"LOCALAPPDATA": "C:/Users/me/AppData/Local"}, HOME)
-    assert win == Path("C:/Users/me/AppData/Local/ClaudeMonitorStreamDock/inbox")
-    assert paths.plugin_inbox("win32", {}, HOME) == HOME / "AppData/Local/ClaudeMonitorStreamDock/inbox"
-    assert paths.plugin_inbox("darwin", {}, HOME) == HOME / "Library/Application Support/ClaudeMonitorStreamDock/inbox"
-    assert paths.plugin_inbox("linux", {}, HOME) == HOME / ".local/state/claude-monitor-streamdock/inbox"
-    assert paths.plugin_inbox("linux", {"XDG_STATE_HOME": "/s"}, HOME) == Path("/s/claude-monitor-streamdock/inbox")
-    assert paths.plugin_inbox("win32", {"CLAUDE_MONITOR_INBOX": "/x"}, HOME) == paths.absolute("/x")
+    assert win == a("C:/Users/me/AppData/Local/ClaudeMonitorStreamDock/inbox")
+    assert paths.plugin_inbox("win32", {}, HOME) == a(HOME / "AppData/Local/ClaudeMonitorStreamDock/inbox")
+    assert paths.plugin_inbox("darwin", {}, HOME) == a(
+        HOME / "Library/Application Support/ClaudeMonitorStreamDock/inbox"
+    )
+    assert paths.plugin_inbox("linux", {}, HOME) == a(HOME / ".local/state/claude-monitor-streamdock/inbox")
+    assert paths.plugin_inbox("linux", {"XDG_STATE_HOME": "/s"}, HOME) == a("/s/claude-monitor-streamdock/inbox")
+    assert paths.plugin_inbox("win32", {"CLAUDE_MONITOR_INBOX": "/x"}, HOME) == a("/x")
     assert paths.plugin_inbox() == paths.plugin_inbox(env=None, home=None)
 
 
 def test_claude_config_dir():
     assert paths.claude_config_dir({}, HOME) == paths.absolute(HOME / ".claude")
     assert paths.claude_config_dir({"CLAUDE_CONFIG_DIR": "/c"}, HOME) == paths.absolute("/c")
+
+
+def test_a_relative_xdg_state_home_or_localappdata_never_makes_a_relative_inbox(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    home = tmp_path / "home"
+    assert (
+        paths.plugin_inbox("linux", {"XDG_STATE_HOME": "state"}, home)
+        == home / ".local/state/claude-monitor-streamdock/inbox"
+    )
+    assert (
+        paths.plugin_inbox("win32", {"LOCALAPPDATA": "local"}, home) == tmp_path / "local/ClaudeMonitorStreamDock/inbox"
+    )
+    assert paths.plugin_inbox("darwin", {}, Path("rel-home")).is_absolute()
 
 
 def test_relative_folders_from_the_environment_become_absolute(tmp_path, monkeypatch):
@@ -123,7 +139,7 @@ def test_the_inbox_the_bridges_write_to():
     from_wsl = Path("/mnt/c/Users/me/AppData/Local/ClaudeMonitorStreamDock/inbox")
     assert paths.bridge_inbox("linux", {}, HOME, wsl=lambda: True, from_wsl=lambda: from_wsl) == from_wsl
     plain = paths.bridge_inbox("linux", {}, HOME, wsl=lambda: False)
-    assert plain == HOME / ".local/state/claude-monitor-streamdock/inbox"
+    assert plain == paths.absolute(HOME / ".local/state/claude-monitor-streamdock/inbox")
     env = {"CLAUDE_MONITOR_INBOX": "/given"}
     assert paths.bridge_inbox("linux", env, HOME, wsl=lambda: True) == paths.absolute("/given")
     assert paths.bridge_inbox("darwin", {}, HOME, wsl=lambda: True).parts[-3] == "Application Support"

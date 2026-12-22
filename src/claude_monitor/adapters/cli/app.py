@@ -261,6 +261,8 @@ def _bridge(args: argparse.Namespace, out: TextIO, answer: Callable[[str], str],
         print("Nothing was changed.", file=out)
         return EXIT_NOT_CONFIRMED
     plan.apply()
+    if plan.backup is not None:  # the name actually written: -2, -3, ... when a backup of that second exists
+        print(f"Backup written: {plan.backup}", file=out)
     print(
         "Done. Claude Code picks the status line up on its next update." if args.action == "install" else "Removed.",
         file=out,

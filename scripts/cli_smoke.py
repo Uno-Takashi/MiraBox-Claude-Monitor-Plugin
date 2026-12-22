@@ -32,7 +32,8 @@ def main() -> int:
         return 2
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     with tempfile.TemporaryDirectory() as tmp:
-        # resolved, as the command line resolves --inbox (macOS /private/var/..., Windows' long form of TEMP)
+        # resolved, so every path the checks compare has one spelling whatever the binary prints (macOS hands out
+        # /var/... for /private/var/..., Windows may give the 8.3 short form of TEMP)
         return smoke(exe, Path(tmp).resolve(), version)
 
 

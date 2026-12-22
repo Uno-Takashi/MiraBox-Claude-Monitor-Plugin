@@ -187,3 +187,15 @@ def test_the_real_terminal_check_is_used_by_default(monkeypatch):
     out = io.StringIO()
     assert app.main(["bridge", "install"], out=out, err=io.StringIO()) == app.EXIT_NOT_CONFIRMED
     assert os.environ["CLAUDE_CONFIG_DIR"].endswith("claude-config")
+
+
+def test_the_backup_actually_written_is_named(tmp_path, monkeypatch):
+    config = tmp_path / "claude-config"
+    config.mkdir()
+    (config / "settings.json").write_text('{"theme": "dark"}', encoding="utf-8")
+    monkeypatch.setattr(app, "_stamp", lambda: "20261222-120000")  # two changes in the same second
+    code, first, _ = run("bridge", "install", "--shell", "posix", "--yes")
+    code2, second, _ = run("bridge", "uninstall", "--yes")
+    assert code == code2 == 0
+    assert "Backup written:" in first and first.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000.bak")
+    assert second.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000-2.bak")

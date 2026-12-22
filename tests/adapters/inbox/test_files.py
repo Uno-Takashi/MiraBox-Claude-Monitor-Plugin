@@ -133,3 +133,23 @@ def test_a_mod_file_is_timed_by_its_modification_time_not_by_the_mods_clock(tmp_
     write(tmp_path / "inbox" / "mod" / "m-1.json", mod_json(now=NOW + 7200), mtime=NOW - 5)  # Claude Code 2 h ahead
     r = inbox(tmp_path).read().readings[0]
     assert r.written_at == NOW - 5 and r.state.since == NOW - 35
+
+
+def test_a_write_between_the_listing_and_the_read_takes_the_times_of_what_was_read(tmp_path):
+    path = write(tmp_path / "inbox" / "mod" / "m-1.json", mod_json(now=NOW), mtime=NOW)
+    listed = os.stat(path)  # what the folder listing saw...
+    write(path, mod_json(now=NOW + 60, status="waiting"), mtime=NOW + 60)  # ...before the mod wrote again
+
+    class Entry:
+        name = "m-1.json"
+
+        def __init__(self):
+            self.path = str(path)
+
+        def stat(self, follow_symlinks=False):
+            return listed
+
+    box = FileInbox(tmp_path / "inbox", now=lambda: NOW + 60)
+    r = box._reading(Entry(), MOD, files._PARSERS[MOD], NOW + 60)
+    assert r.state.status == "waiting" and r.written_at == NOW + 60  # new content, its own write time
+    assert box._cache[str(path)][0] == (os.stat(path).st_mtime_ns, os.stat(path).st_size)

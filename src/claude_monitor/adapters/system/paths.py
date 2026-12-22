@@ -41,10 +41,13 @@ def plugin_inbox(platform: str = sys.platform, env: Mapping[str, str] | None = N
     if env.get(INBOX_VARIABLE):
         return absolute(env[INBOX_VARIABLE])
     if platform == "win32":
-        return Path(env.get("LOCALAPPDATA") or home / "AppData" / "Local") / APP_FOLDER / "inbox"
+        return absolute(Path(env.get("LOCALAPPDATA") or home / "AppData" / "Local") / APP_FOLDER / "inbox")
     if platform == "darwin":
-        return home / "Library" / "Application Support" / APP_FOLDER / "inbox"
-    return Path(env.get("XDG_STATE_HOME") or home / ".local" / "state") / LINUX_FOLDER / "inbox"
+        return absolute(home / "Library" / "Application Support" / APP_FOLDER / "inbox")
+    state = env.get("XDG_STATE_HOME", "")
+    if not os.path.isabs(state):  # the XDG specification: a relative value is invalid and ignored
+        state = str(home / ".local" / "state")
+    return absolute(Path(state) / LINUX_FOLDER / "inbox")
 
 
 def claude_config_dir(env: Mapping[str, str] | None = None, home: Path | None = None) -> Path:

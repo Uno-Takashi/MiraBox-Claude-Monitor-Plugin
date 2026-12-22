@@ -89,10 +89,13 @@ class FileInbox:
             return cached[1]
         try:
             with open(entry.path, "rb") as f:
-                data = json.loads(f.read(MAX_BYTES + 1).decode("utf-8"))
+                raw = f.read(MAX_BYTES + 1)
+                read = os.fstat(f.fileno())  # the times of what was read (a write may land after the listing)
+            data = json.loads(raw.decode("utf-8"))
         except (OSError, ValueError):  # being written, or not JSON: keep what it said before
             return cached[1] if cached is not None else None
-        reading = parse(data, name[: -len(".json")], stat.st_mtime)
+        key = (read.st_mtime_ns, read.st_size)
+        reading = parse(data, name[: -len(".json")], read.st_mtime)
         before = cached[1] if cached is not None else None
         if (
             source == STATUS_LINE

@@ -26,9 +26,9 @@ The plugin's own folder for incoming readings:
 |---|---|
 | Windows | `%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox` |
 | macOS | `~/Library/Application Support/ClaudeMonitorStreamDock/inbox` |
-| Linux (command line only) | `$XDG_STATE_HOME/claude-monitor-streamdock/inbox` (`~/.local/state/...`) |
+| Linux (command line only) | `$XDG_STATE_HOME/claude-monitor-streamdock/inbox` (`~/.local/state/...`; a relative `XDG_STATE_HOME` is ignored, as the XDG specification says) |
 | WSL (bridges) | the Windows inbox through `/mnt/c/Users/<you>/AppData/Local/ClaudeMonitorStreamDock/inbox`, found with `cmd.exe /d /c echo %LOCALAPPDATA%` and `wslpath -u` |
-| anywhere | `CLAUDE_MONITOR_INBOX` overrides the folder |
+| anywhere | `CLAUDE_MONITOR_INBOX` overrides the folder; every inbox is made absolute |
 
 Layout and handling (`adapters/inbox/files.py`):
 
@@ -37,7 +37,8 @@ Layout and handling (`adapters/inbox/files.py`):
   `linux`, `darwin`, or the lower-cased `uname -s` of another system.
 - `mod/<session id>.json`: written by the companion mod.
 - The plugin reads both folders every 2 seconds while one of its actions is on screen, only `*.json` files up to
-  256 KiB, parses a file again only when its size or modification time changed, keeps the last reading of a file it
+  256 KiB, parses a file again only when its size or modification time changed (taking both from the open file, so a
+  write between the listing and the read is timed right), keeps the last reading of a file it
   cannot decode (a write under way), and deletes `*.json` and leftover `*.tmp` files older than 24 hours. Nothing
   else in the inbox is touched. No inbox folder means "not set up". `claude-monitor status` reads the same way but
   deletes nothing; it reads the inbox the bridges on its system write to (in WSL the Windows plugin's).
@@ -134,6 +135,11 @@ Only when the person runs `claude-monitor bridge install` or `uninstall` and con
 - A `settings.json` that is a symbolic link stays one: the file it points at is replaced, with its permissions.
 - The command passed on is read back from the current status line command, so an edit made since installing is
   kept, and a missing `bridge.json` loses nothing (a note says so).
+- A status line is the bridge when its command names this configuration folder's bridge script by its full path
+  anywhere (a hand edit such as `bash` for `sh` is still recognised). A command that mentions a `claude-monitor`
+  bridge script in another form keeps the scripts on uninstall (with a note), so it never points at a missing file.
+- A backup is never overwritten (`...-2.bak` for a second change in the same second); the command line prints the
+  name it actually wrote.
 
 The commands:
 

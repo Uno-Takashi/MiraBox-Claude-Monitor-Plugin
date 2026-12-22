@@ -16,8 +16,9 @@ spec.loader.exec_module(cli_smoke)
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need privileges on Windows")
-def test_the_smoke_folder_is_resolved_like_the_command_line_resolves_inbox(tmp_path, monkeypatch):
-    """macOS hands out /var/... for /private/var/..., Windows an 8.3 TEMP path: the comparisons need the real path."""
+def test_the_smoke_folder_is_resolved(tmp_path, monkeypatch):
+    """macOS hands out /var/... for /private/var/..., Windows may give an 8.3 TEMP path: the smoke test works on the
+    folder's real path, so every path it compares has one spelling whatever the binary prints."""
     real = tmp_path / "real"
     real.mkdir()
     (tmp_path / "link").symlink_to(real)
