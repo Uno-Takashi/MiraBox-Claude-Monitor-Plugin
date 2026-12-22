@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112" width="176" height="112">
+  <!-- Layout A "number and bar": meter name top left, time until the window resets top right, the used share in
+       large type, a caption (state, or the sessions waiting for you) and a detail (the other meter) on the right, a bar along the bottom with a
+       tick for the time already elapsed in the window (pace). Placeholders: see design/states.json. -->
+  <rect width="176" height="112" fill="{{bg}}"/>
+  <text x="18" y="33" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="15" fill="{{fg}}">{{label}}</text>
+  {{#hasReset}}<circle cx="99" cy="28" r="5.5" fill="none" stroke="{{fg}}" stroke-width="1.6"/><path d="M99 25 V28.5 H101.5" fill="none" stroke="{{fg}}" stroke-width="1.6"/>{{/hasReset}}
+  <text x="160" y="33" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="14" fill="{{fg}}">{{reset}}</text>
+  <text x="17" y="76" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="30" fill="{{valueColor}}">{{value}}</text>
+  {{#attention}}<circle cx="{{badgeA}}" cy="56" r="6" fill="{{attention}}"/><rect x="{{badgeAbar}}" y="52" width="2" height="5" fill="{{bg}}"/><rect x="{{badgeAbar}}" y="58.5" width="2" height="2" fill="{{bg}}"/>{{/attention}}
+  <text x="160" y="60" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{#attention}}{{attention}}{{/attention}}{{^attention}}{{tone}}{{/attention}}">{{caption}}</text>
+  <text x="160" y="76" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="{{fg}}">{{detail}}</text>
+  {{#bar}}<rect x="18" y="90" width="140" height="6" rx="3" fill="{{dim}}"/>
+  <rect x="18" y="90" width="{{barA}}" height="6" rx="3" fill="{{tone}}"/>{{/bar}}
+  {{#pace}}<rect x="{{paceA}}" y="86" width="2" height="14" fill="{{fg}}"/>{{/pace}}
+</svg>

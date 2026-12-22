@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112" width="176" height="112">
+  <!-- Layout B "ring": a ring meter with the used share inside on the left; meter name, caption, the time until
+       the reset in large type and a detail on the right. The ring's arc length comes from "ring" (0 to 188.5, the
+       circumference of r=30). -->
+  <rect width="176" height="112" fill="{{bg}}"/>
+  <circle cx="46" cy="58" r="30" fill="none" stroke="{{dim}}" stroke-width="8"/>
+  {{#bar}}<circle cx="46" cy="58" r="30" fill="none" stroke="{{tone}}" stroke-width="8" stroke-dasharray="{{ring}} 400" transform="rotate(-90 46 58)"/>{{/bar}}
+  <text x="46" y="64" text-anchor="middle" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="17" fill="{{valueColor}}">{{bValue}}</text>
+  <text x="90" y="30" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="14" fill="{{fg}}">{{label}}</text>
+  {{#attention}}<circle cx="160" cy="25" r="8" fill="{{attention}}"/><rect x="158.8" y="19" width="2.4" height="7.5" fill="{{bg}}"/><rect x="158.8" y="28" width="2.4" height="2.4" fill="{{bg}}"/>{{/attention}}
+  <text x="90" y="52" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{tone}}">{{bCaption}}</text>
+  <text x="89" y="78" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="22" fill="{{fg}}">{{bBig}}</text>
+  <text x="90" y="98" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="{{fg}}">{{bDetail}}</text>
+</svg>

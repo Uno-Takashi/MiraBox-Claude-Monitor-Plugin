@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <rect width="144" height="144" fill="#000000"/>
+  <text x="14" y="28" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="15" fill="#ffffff">5-HOUR</text>
+  <text x="130" y="28" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="#ffffff">38m</text>
+  <text x="13" y="80" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="36" fill="#ffffff">100%</text>
+  <text x="14" y="104" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="#ef4444">LIMIT</text>
+  <rect x="14" y="116" width="116" height="7" rx="3.5" fill="#17324a"/>
+  <g transform="translate(14 116) scale(0.8286 1)"><rect width="140" height="7" rx="3.5" fill="#ef4444"/></g>
+  <g transform="translate(14 0) scale(0.8286 1)"><rect x="138.8" y="112" width="2.4" height="15" fill="#ffffff" transform="translate(-18 0)"/></g>
+</svg>

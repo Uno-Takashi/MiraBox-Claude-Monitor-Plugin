@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <g fill="currentColor"><circle cx="22" cy="72" r="4"/><circle cx="25.81" cy="52.87" r="4"/><circle cx="36.64" cy="36.64" r="4"/><circle cx="52.87" cy="25.81" r="4"/></g>
+  <g class="accent" fill="currentColor"><circle cx="72" cy="22" r="7"/><circle cx="91.13" cy="25.81" r="7"/><circle cx="107.36" cy="36.64" r="7"/><circle cx="118.19" cy="52.87" r="7"/><circle cx="122" cy="72" r="7"/><circle cx="118.19" cy="91.13" r="7"/><circle cx="107.36" cy="107.36" r="7"/><circle cx="91.13" cy="118.19" r="7"/><circle cx="72" cy="122" r="7"/><circle cx="52.87" cy="118.19" r="7"/><circle cx="36.64" cy="107.36" r="7"/><circle cx="25.81" cy="91.13" r="7"/></g>
+  <g fill="currentColor"><circle cx="60" cy="60" r="7"/><circle cx="84" cy="84" r="7"/></g>
+  <path d="M86 56 L58 88" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/>
+</svg>

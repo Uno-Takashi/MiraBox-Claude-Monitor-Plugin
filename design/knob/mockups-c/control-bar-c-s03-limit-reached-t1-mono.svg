@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 176 112" width="176" height="112">
+  <rect width="176" height="112" fill="#000000"/>
+  <text x="14" y="26" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="14" fill="#ffffff">LIMIT</text>
+  
+  <text x="162" y="26" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="#ffffff">0 BUSY</text>
+  <text x="14" y="59" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="#ffffff">5H</text>
+  <text x="88" y="61" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="21" fill="#ffffff">100%</text>
+  <rect x="96" y="46" width="66" height="6" rx="3" fill="#3c3c3c"/>
+  <rect x="96" y="46" width="66" height="6" rx="3" fill="#ffffff"/>
+  <text x="162" y="66" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="#ffffff">38m</text>
+  <text x="14" y="94" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="#ffffff">WK</text>
+  <text x="88" y="96" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="21" fill="#ffffff">74%</text>
+  <rect x="96" y="81" width="66" height="6" rx="3" fill="#3c3c3c"/>
+  <rect x="96" y="81" width="48.8" height="6" rx="3" fill="#ffffff"/>
+  <text x="162" y="101" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="12" fill="#ffffff">3d 4h</text>
+</svg>

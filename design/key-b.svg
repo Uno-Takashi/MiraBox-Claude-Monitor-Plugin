@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+  <!-- Usage key, layout B "number and bar" (144x144): meter name and time to reset on top, the used share in
+       large type, a caption, and a bar with the pace tick. barA (0 to 140) is scaled to the 116 px bar. -->
+  <rect width="144" height="144" fill="{{bg}}"/>
+  <text x="14" y="28" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="15" fill="{{fg}}">{{label}}</text>
+  <text x="130" y="28" text-anchor="end" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="{{fg}}">{{reset}}</text>
+  <text x="13" y="80" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="36" fill="{{valueColor}}">{{value}}</text>
+  <text x="14" y="104" font-family="Segoe UI, Helvetica, Arial, DejaVu Sans, sans-serif" font-size="13" fill="{{#attention}}{{attention}}{{/attention}}{{^attention}}{{tone}}{{/attention}}">{{caption}}</text>
+  {{#bar}}<rect x="14" y="116" width="116" height="7" rx="3.5" fill="{{dim}}"/>
+  <g transform="translate(14 116) scale(0.8286 1)"><rect width="{{barA}}" height="7" rx="3.5" fill="{{tone}}"/></g>{{/bar}}
+  {{#pace}}<g transform="translate(14 0) scale(0.8286 1)"><rect x="{{paceA}}" y="112" width="2.4" height="15" fill="{{fg}}" transform="translate(-18 0)"/></g>{{/pace}}
+</svg>

@@ -1,0 +1,146 @@
+[
+  {
+    "label": "A",
+    "file": "design/knob/mockups-a/control-bar-a-s01-normal-t1-mono.svg"
+  },
+  {
+    "label": "B",
+    "file": "design/knob/mockups-b/control-bar-b-s01-normal-t1-mono.svg"
+  },
+  {
+    "label": "C",
+    "file": "design/knob/mockups-c/control-bar-c-s01-normal-t1-mono.svg"
+  },
+  {
+    "label": "D",
+    "file": "design/knob/mockups-d/control-bar-d-s01-normal-t1-mono.svg"
+  },
+  {
+    "label": "E",
+    "file": "design/knob/mockups-a/control-bar-a-s02-near-limit-t1-mono.svg"
+  },
+  {
+    "label": "F",
+    "file": "design/knob/mockups-b/control-bar-b-s02-near-limit-t1-mono.svg"
+  },
+  {
+    "label": "G",
+    "file": "design/knob/mockups-c/control-bar-c-s02-near-limit-t1-mono.svg"
+  },
+  {
+    "label": "H",
+    "file": "design/knob/mockups-d/control-bar-d-s02-near-limit-t1-mono.svg"
+  },
+  {
+    "label": "I",
+    "file": "design/knob/mockups-a/control-bar-a-s03-limit-reached-t1-mono.svg"
+  },
+  {
+    "label": "J",
+    "file": "design/knob/mockups-b/control-bar-b-s03-limit-reached-t1-mono.svg"
+  },
+  {
+    "label": "K",
+    "file": "design/knob/mockups-c/control-bar-c-s03-limit-reached-t1-mono.svg"
+  },
+  {
+    "label": "L",
+    "file": "design/knob/mockups-d/control-bar-d-s03-limit-reached-t1-mono.svg"
+  },
+  {
+    "label": "M",
+    "file": "design/knob/mockups-a/control-bar-a-s04-weekly-t1-mono.svg"
+  },
+  {
+    "label": "N",
+    "file": "design/knob/mockups-b/control-bar-b-s04-weekly-t1-mono.svg"
+  },
+  {
+    "label": "O",
+    "file": "design/knob/mockups-c/control-bar-c-s04-weekly-t1-mono.svg"
+  },
+  {
+    "label": "P",
+    "file": "design/knob/mockups-d/control-bar-d-s04-weekly-t1-mono.svg"
+  },
+  {
+    "label": "Q",
+    "file": "design/knob/mockups-a/control-bar-a-s05-today-tokens-t1-mono.svg"
+  },
+  {
+    "label": "R",
+    "file": "design/knob/mockups-b/control-bar-b-s05-today-tokens-t1-mono.svg"
+  },
+  {
+    "label": "S",
+    "file": "design/knob/mockups-c/control-bar-c-s05-today-tokens-t1-mono.svg"
+  },
+  {
+    "label": "T",
+    "file": "design/knob/mockups-d/control-bar-d-s05-today-tokens-t1-mono.svg"
+  },
+  {
+    "label": "U",
+    "file": "design/knob/mockups-a/control-bar-a-s06-session-waiting-t1-mono.svg"
+  },
+  {
+    "label": "V",
+    "file": "design/knob/mockups-b/control-bar-b-s06-session-waiting-t1-mono.svg"
+  },
+  {
+    "label": "W",
+    "file": "design/knob/mockups-c/control-bar-c-s06-session-waiting-t1-mono.svg"
+  },
+  {
+    "label": "X",
+    "file": "design/knob/mockups-d/control-bar-d-s06-session-waiting-t1-mono.svg"
+  },
+  {
+    "label": "Y",
+    "file": "design/knob/mockups-a/control-bar-a-s07-offline-t1-mono.svg"
+  },
+  {
+    "label": "Z",
+    "file": "design/knob/mockups-b/control-bar-b-s07-offline-t1-mono.svg"
+  },
+  {
+    "label": "AA",
+    "file": "design/knob/mockups-c/control-bar-c-s07-offline-t1-mono.svg"
+  },
+  {
+    "label": "AB",
+    "file": "design/knob/mockups-d/control-bar-d-s07-offline-t1-mono.svg"
+  },
+  {
+    "label": "AC",
+    "file": "design/knob/mockups-a/control-bar-a-s08-no-data-t1-mono.svg"
+  },
+  {
+    "label": "AD",
+    "file": "design/knob/mockups-b/control-bar-b-s08-no-data-t1-mono.svg"
+  },
+  {
+    "label": "AE",
+    "file": "design/knob/mockups-c/control-bar-c-s08-no-data-t1-mono.svg"
+  },
+  {
+    "label": "AF",
+    "file": "design/knob/mockups-d/control-bar-d-s08-no-data-t1-mono.svg"
+  },
+  {
+    "label": "AG",
+    "file": "design/knob/mockups-a/control-bar-a-s09-not-configured-t1-mono.svg"
+  },
+  {
+    "label": "AH",
+    "file": "design/knob/mockups-b/control-bar-b-s09-not-configured-t1-mono.svg"
+  },
+  {
+    "label": "AI",
+    "file": "design/knob/mockups-c/control-bar-c-s09-not-configured-t1-mono.svg"
+  },
+  {
+    "label": "AJ",
+    "file": "design/knob/mockups-d/control-bar-d-s09-not-configured-t1-mono.svg"
+  }
+]
