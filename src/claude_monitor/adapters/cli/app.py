@@ -118,7 +118,7 @@ def _confirm(answer: Callable[[str], str], out: TextIO, assume_yes: bool, intera
 
 def _full(path: str) -> Path:
     """A folder given on the command line, absolute: it ends up in a status line command run in other folders."""
-    return Path(path).expanduser().resolve()
+    return paths.absolute(path)
 
 
 def _inbox_for_bridges(args: argparse.Namespace) -> Path:

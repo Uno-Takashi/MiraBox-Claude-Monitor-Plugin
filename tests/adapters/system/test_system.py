@@ -27,13 +27,21 @@ def test_the_inbox_on_each_system():
     assert paths.plugin_inbox("darwin", {}, HOME) == HOME / "Library/Application Support/ClaudeMonitorStreamDock/inbox"
     assert paths.plugin_inbox("linux", {}, HOME) == HOME / ".local/state/claude-monitor-streamdock/inbox"
     assert paths.plugin_inbox("linux", {"XDG_STATE_HOME": "/s"}, HOME) == Path("/s/claude-monitor-streamdock/inbox")
-    assert paths.plugin_inbox("win32", {"CLAUDE_MONITOR_INBOX": "/x"}, HOME) == Path("/x")
+    assert paths.plugin_inbox("win32", {"CLAUDE_MONITOR_INBOX": "/x"}, HOME) == paths.absolute("/x")
     assert paths.plugin_inbox() == paths.plugin_inbox(env=None, home=None)
 
 
 def test_claude_config_dir():
-    assert paths.claude_config_dir({}, HOME) == HOME / ".claude"
-    assert paths.claude_config_dir({"CLAUDE_CONFIG_DIR": "/c"}, HOME) == Path("/c")
+    assert paths.claude_config_dir({}, HOME) == paths.absolute(HOME / ".claude")
+    assert paths.claude_config_dir({"CLAUDE_CONFIG_DIR": "/c"}, HOME) == paths.absolute("/c")
+
+
+def test_relative_folders_from_the_environment_become_absolute(tmp_path, monkeypatch):
+    """Claude Code runs the status line in each session's folder: a relative path there finds nothing."""
+    monkeypatch.chdir(tmp_path)
+    assert paths.claude_config_dir({"CLAUDE_CONFIG_DIR": "cfg"}, HOME) == tmp_path / "cfg"
+    assert paths.plugin_inbox("linux", {"CLAUDE_MONITOR_INBOX": "inbox"}, HOME) == tmp_path / "inbox"
+    assert paths.absolute("~/x") == Path.home() / "x"
     assert isinstance(paths.claude_config_dir(), Path)
 
 
@@ -117,5 +125,5 @@ def test_the_inbox_the_bridges_write_to():
     plain = paths.bridge_inbox("linux", {}, HOME, wsl=lambda: False)
     assert plain == HOME / ".local/state/claude-monitor-streamdock/inbox"
     env = {"CLAUDE_MONITOR_INBOX": "/given"}
-    assert paths.bridge_inbox("linux", env, HOME, wsl=lambda: True) == Path("/given")
+    assert paths.bridge_inbox("linux", env, HOME, wsl=lambda: True) == paths.absolute("/given")
     assert paths.bridge_inbox("darwin", {}, HOME, wsl=lambda: True).parts[-3] == "Application Support"

@@ -20,7 +20,9 @@ pointing at the same file, with its permissions.
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import shutil
 import stat
 import tempfile
@@ -32,7 +34,15 @@ from .scripts import SCRIPTS
 
 FOLDER = "claude-monitor"
 STATE = "bridge.json"
-MARKER = f"{FOLDER}/bridge."  # in the status line command: the path of our bridge script
+# The exact start of the commands status_line_command writes (paths with forward slashes, as written)
+_OURS = (
+    re.compile(r"^sh '(?:[^']|'\\'')*/" + FOLDER + r"/bridge\.sh' statusline '"),
+    re.compile(
+        r'^powershell\.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[^"]*/'
+        + FOLDER
+        + r'/bridge\.ps1" statusline "'
+    ),
+)
 POSIX = "posix"
 POWERSHELL = "powershell"
 SHELLS = (POSIX, POWERSHELL)
@@ -92,7 +102,12 @@ def chained_command(command: str) -> str | None:
 
 
 def is_ours(status_line: object) -> bool:
-    return isinstance(status_line, dict) and MARKER in str(status_line.get("command", "")).replace("\\", "/")
+    """Whether a status line runs this installer's bridge: its command starts exactly as `status_line_command` writes
+    it (another program that happens to live in a `claude-monitor` folder is not ours)."""
+    if not isinstance(status_line, dict):
+        return False
+    command = str(status_line.get("command", ""))
+    return any(p.match(command) for p in _OURS)
 
 
 def _read_text(path: Path) -> str | None:
@@ -104,11 +119,22 @@ def _read_text(path: Path) -> str | None:
         raise BridgeError(f"cannot read {path}; nothing was changed: {e}") from e
 
 
+def _finite(text: str) -> float:
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"the number {text} is out of range (JSON has no infinity)")
+    return value
+
+
+def _no_constant(name: str) -> float:
+    raise ValueError(f"{name} is not JSON")
+
+
 def _parse_settings(path: Path, text: str | None) -> dict:
     if text is None:
         return {}
-    try:
-        data = json.loads(text)
+    try:  # refuse NaN, Infinity and numbers like 1e400: written back they would not be JSON
+        data = json.loads(text, parse_float=_finite, parse_constant=_no_constant)
     except ValueError as e:
         raise BridgeError(f"{path} is not valid JSON; fix it first (nothing was changed): {e}") from e
     if not isinstance(data, dict):
@@ -145,7 +171,23 @@ def _write_atomically(path: Path, text: str) -> None:
 
 
 def _settings_text(settings: dict) -> str:
-    return json.dumps(settings, indent=2, ensure_ascii=False) + "\n"
+    return json.dumps(settings, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+
+
+def _backup(source: Path, wanted: Path) -> Path:
+    """Copy `source` to `wanted`, or to `wanted` with -2, -3, ... before .bak when that exists: a backup is never
+    overwritten, even by two changes in the same second."""
+    data = source.read_bytes()
+    for n in range(1, 1000):
+        candidate = wanted if n == 1 else wanted.with_name(f"{wanted.name.removesuffix('.bak')}-{n}.bak")
+        try:
+            with open(candidate, "xb") as f:
+                f.write(data)
+        except FileExistsError:
+            continue
+        shutil.copystat(source, candidate)
+        return candidate
+    raise BridgeError(f"too many backups next to {source}; remove some")
 
 
 def _extras(status_line: object) -> dict:
@@ -192,7 +234,7 @@ class InstallPlan:
         _check_unchanged(self.settings_path, self.original)
         folder = self.config_dir / FOLDER
         if self.backup is not None:
-            shutil.copy2(self.settings_path, self.backup)
+            self.backup = _backup(self.settings_path, self.backup)
         for name, text in SCRIPTS.items():
             _write_atomically(folder / name, text)
         state = {
@@ -283,7 +325,7 @@ class UninstallPlan:
         if self.settings is not None:
             _check_unchanged(self.settings_path, self.original)
             if self.backup is not None:
-                shutil.copy2(self.settings_path, self.backup)
+                self.backup = _backup(self.settings_path, self.backup)
             _write_atomically(self.settings_path, _settings_text(self.settings))
         for path in self.files:
             path.unlink(missing_ok=True)

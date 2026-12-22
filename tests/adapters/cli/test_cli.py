@@ -129,6 +129,17 @@ def test_relative_folders_become_absolute(tmp_path, monkeypatch):
     assert f"'{(tmp_path / 'rel-inbox').as_posix()}'" in line["command"]
 
 
+def test_relative_folders_in_the_environment_become_absolute(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "cfg")
+    monkeypatch.setenv("CLAUDE_MONITOR_INBOX", "inbox")
+    code, _, _ = run("bridge", "install", "--shell", "posix", "--yes")
+    assert code == 0
+    line = json.loads((tmp_path / "cfg" / "settings.json").read_text(encoding="utf-8"))["statusLine"]["command"]
+    assert line.startswith(f"sh '{(tmp_path / 'cfg').as_posix()}/claude-monitor/bridge.sh'")
+    assert f"'{(tmp_path / 'inbox').as_posix()}'" in line
+
+
 def test_status_reads_the_inbox_the_bridges_write_to(tmp_path, monkeypatch):
     elsewhere = tmp_path / "windows-inbox"
     (elsewhere / "statusline").mkdir(parents=True)

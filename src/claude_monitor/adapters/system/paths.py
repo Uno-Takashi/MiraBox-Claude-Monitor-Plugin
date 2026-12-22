@@ -28,12 +28,18 @@ INBOX_VARIABLE = "CLAUDE_MONITOR_INBOX"
 Runner = Callable[[list[str]], bytes]  # runs a command and returns its standard output
 
 
+def absolute(value: str | os.PathLike) -> Path:
+    """A folder from the environment or the command line, absolute (`~` expanded, symbolic links kept): it ends up in
+    a status line command that Claude Code runs in each session's own working folder."""
+    return Path(os.path.abspath(os.path.expanduser(os.fspath(value))))
+
+
 def plugin_inbox(platform: str = sys.platform, env: Mapping[str, str] | None = None, home: Path | None = None) -> Path:
     """The inbox this system's plugin (or command line) reads."""
     env = os.environ if env is None else env
     home = Path.home() if home is None else home
     if env.get(INBOX_VARIABLE):
-        return Path(env[INBOX_VARIABLE])
+        return absolute(env[INBOX_VARIABLE])
     if platform == "win32":
         return Path(env.get("LOCALAPPDATA") or home / "AppData" / "Local") / APP_FOLDER / "inbox"
     if platform == "darwin":
@@ -45,7 +51,7 @@ def claude_config_dir(env: Mapping[str, str] | None = None, home: Path | None = 
     """Claude Code's configuration folder: `CLAUDE_CONFIG_DIR`, else `~/.claude` (`%USERPROFILE%\\.claude`)."""
     env = os.environ if env is None else env
     home = Path.home() if home is None else home
-    return Path(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else home / ".claude"
+    return absolute(env["CLAUDE_CONFIG_DIR"]) if env.get("CLAUDE_CONFIG_DIR") else absolute(home / ".claude")
 
 
 def in_wsl(env: Mapping[str, str] | None = None, proc_version: Path = Path("/proc/version")) -> bool:

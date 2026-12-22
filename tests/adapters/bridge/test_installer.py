@@ -266,6 +266,57 @@ def test_a_broken_state_file_and_a_failed_write(tmp_path, monkeypatch):
     assert not list(config.glob(".settings.json.*.tmp"))  # the temporary file is cleaned up
 
 
-def test_is_ours():
-    assert installer.is_ours({"command": "sh 'C:\\Users\\me\\.claude\\claude-monitor\\bridge.sh' statusline x"})
-    assert not installer.is_ours({"command": "mine.sh"}) and not installer.is_ours("x")
+def test_is_ours_matches_only_what_the_installer_writes(tmp_path):
+    for shell in (POSIX, POWERSHELL):
+        command = installer.status_line_command(Path("C:/Users/me/.claude"), "C:/Users/me/inbox", shell, "mine.sh")
+        assert installer.is_ours({"command": command})
+    quoted = installer.status_line_command(Path("/home/it's/.claude"), "/inbox", POSIX)
+    assert installer.is_ours({"command": quoted})
+    for other in (
+        "python3 ~/src/claude-monitor/bridge.py",  # another program in a claude-monitor folder
+        "bash ~/.claude/claude-monitor/bridge.sh statusline /x",
+        "mine.sh",
+    ):
+        assert not installer.is_ours({"command": other}), other
+    assert not installer.is_ours("x") and not installer.is_ours({})
+
+
+def test_an_unrelated_claude_monitor_status_line_is_kept_and_chained(tmp_path):
+    config = tmp_path / ".claude"
+    theirs = {"type": "command", "command": "python3 ~/src/claude-monitor/bridge.py"}
+    settings_file(config, {"statusLine": theirs})
+    plan = installer.plan_install(config, "/inbox", POSIX, STAMP)
+    assert plan.previous == theirs
+    plan.apply()
+    assert installer.plan_uninstall(config, STAMP + "u").settings["statusLine"] == theirs
+
+
+@pytest.mark.parametrize("number", ["1e400", "-1e400", "NaN", "Infinity", "-Infinity"])
+def test_numbers_json_cannot_write_back_are_refused(tmp_path, number):
+    config = tmp_path / ".claude"
+    settings_file(config, f'{{"x": {number}}}')
+    with pytest.raises(BridgeError, match="not valid JSON"):
+        installer.plan_install(config, "/inbox", POSIX, STAMP)
+    settings_file(config, '{"x": 1.5e300, "y": 2}')
+    assert installer.load_settings(config / "settings.json") == {"x": 1.5e300, "y": 2}
+
+
+def test_two_changes_in_the_same_second_keep_both_backups(tmp_path):
+    config = tmp_path / ".claude"
+    settings_file(config, {"theme": "dark"})
+    first = installer.plan_install(config, "/inbox", POSIX, STAMP)
+    first.apply()
+    second = installer.plan_uninstall(config, STAMP)  # the same stamp: the same wanted name
+    second.apply()
+    assert first.backup.name == f"settings.json.claude-monitor-{STAMP}.bak"
+    assert second.backup.name == f"settings.json.claude-monitor-{STAMP}-2.bak"
+    assert json.loads(first.backup.read_text(encoding="utf-8")) == {"theme": "dark"}  # the pre-install one survives
+    assert "statusLine" in json.loads(second.backup.read_text(encoding="utf-8"))
+
+
+def test_too_many_backups(tmp_path, monkeypatch):
+    source = tmp_path / "settings.json"
+    source.write_text("{}", encoding="utf-8")
+    monkeypatch.setattr(installer, "open", lambda *a, **k: (_ for _ in ()).throw(FileExistsError()), raising=False)
+    with pytest.raises(BridgeError, match="too many backups"):
+        installer._backup(source, tmp_path / "x.bak")
