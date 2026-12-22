@@ -22,11 +22,24 @@ def test_a_snapshot_of_the_readings():
 
 def test_waiting_sessions_are_unanswered_until_acknowledged():
     waiting = InboxContents((mod_reading("b", "waiting", since=NOW - 40),))
-    assert snapshot.build(waiting, NOW, 0).unanswered
-    assert not snapshot.build(waiting, NOW, 0, acknowledged_at=NOW - 10).unanswered
-    assert snapshot.build(waiting, NOW, 0, acknowledged_at=NOW - 50).unanswered  # a newer wait
+    snap = snapshot.build(waiting, NOW, 0)
+    assert snap.unanswered and snap.sessions.waiting_keys == {f"b@{NOW - 40}"}
+    assert not snapshot.build(waiting, NOW, 0, acknowledged=snap.sessions.waiting_keys).unanswered
+    again = InboxContents((mod_reading("b", "waiting", since=NOW - 5),))  # the same session waits again
+    assert snapshot.build(again, NOW, 0, acknowledged=snap.sessions.waiting_keys).unanswered
     assert not snapshot.build(InboxContents(()), NOW, 0).unanswered
     assert not snapshot.Snapshot().has_readings
+
+
+def test_acknowledging_does_not_compare_clocks():
+    """The mod's clock may be hours off the plugin's: a wait it dates in the future is still acknowledged."""
+    future = InboxContents((mod_reading("b", "waiting", since=NOW + 7200),))
+    m = UsageMonitor(FakeInbox(*future.readings), FakeClock(), run_in_background=run_now)
+    m.refresh()
+    assert m.snapshot().unanswered
+    m.acknowledge()
+    m.refresh()
+    assert not m.snapshot().unanswered
 
 
 def test_read_uses_the_inbox_and_the_clock():
@@ -98,20 +111,33 @@ def test_acknowledging_marks_the_waits_seen_even_across_a_read_under_way():
     m.acknowledge()
     assert not seen[-1].unanswered
     held.run()  # ...and finishes after it
-    assert not seen[-1].unanswered and seen[-1].acknowledged_at == NOW
+    assert not seen[-1].unanswered and seen[-1].acknowledged == {f"b@{NOW - 40}"}
 
 
 def test_a_press_during_a_read_is_kept():
     m = None
+    press = False
 
     class PressedWhileReading(FakeInbox):
         def read(self):
-            m.acknowledge()  # the person presses the key while the inbox is being read
+            if press:
+                m.acknowledge()  # the person presses the key while the inbox is being read
             return super().read()
 
     m = make(PressedWhileReading(mod_reading("b", "waiting", since=NOW - 40)))
     m.refresh()
-    assert m.snapshot().acknowledged_at == NOW and not m.snapshot().unanswered
+    assert m.snapshot().unanswered
+    press = True
+    m.refresh()  # began before the press: its snapshot gets the press anyway
+    assert m.snapshot().acknowledged == {f"b@{NOW - 40}"} and not m.snapshot().unanswered
+
+
+def test_the_acknowledged_waits_stay_bounded():
+    m = make(FakeInbox(mod_reading("b", "waiting", since=NOW - 40)))
+    m._acknowledged = frozenset(str(n) for n in range(1000))
+    m.refresh()
+    m.acknowledge()
+    assert m.snapshot().acknowledged == {f"b@{NOW - 40}"}
 
 
 def test_the_null_log_drops_everything():

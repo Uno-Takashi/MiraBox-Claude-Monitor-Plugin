@@ -109,7 +109,7 @@ def test_the_sessions_key_acknowledges():
     knob = appear(create, plugin, "usage", "k", controller="Knob")
     assert monitor.snapshot().unanswered
     key.on_key_up({})
-    assert not monitor.snapshot().unanswered and monitor.snapshot().acknowledged_at == NOW
+    assert not monitor.snapshot().unanswered and monitor.snapshot().acknowledged == {"a@" + str(NOW - 10)}
     assert len(images(plugin, "s")) >= 3 and len(images(plugin, "k")) >= 2
     key.on_delete_action({})
     knob.on_delete_action({})

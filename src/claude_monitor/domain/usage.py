@@ -109,7 +109,7 @@ class Sessions:
     busy: int = 0
     waiting: int = 0
     idle: int = 0
-    waiting_since: float | None = None  # when the most recent wait began
+    waiting_keys: frozenset[str] = frozenset()  # one per wait now under way (a session and when its wait began)
 
     @property
     def total(self) -> int:
@@ -127,7 +127,7 @@ def sessions(readings: Iterable[Reading], now: float | None = None) -> Sessions:
         if seen is None or r.written_at > seen.written_at:
             latest[r.session_id] = r
     counts = {BUSY: 0, WAITING: 0, IDLE: 0}
-    waiting_since: float | None = None
+    keys: set[str] = set()
     for r in latest.values():
         if r.ended or r.state is None or r.state.status not in counts:
             continue
@@ -136,9 +136,8 @@ def sessions(readings: Iterable[Reading], now: float | None = None) -> Sessions:
             status = IDLE
         counts[status] += 1
         if status == WAITING:
-            since = r.state.since if r.state.since is not None else r.captured_at
-            waiting_since = since if waiting_since is None else max(waiting_since, since)
-    return Sessions(counts[BUSY], counts[WAITING], counts[IDLE], waiting_since)
+            keys.add(r.state.key or f"{r.session_id}@{r.state.since}")
+    return Sessions(counts[BUSY], counts[WAITING], counts[IDLE], frozenset(keys))
 
 
 def level(percent: float, threshold: int) -> str:

@@ -14,7 +14,7 @@ received it (https://code.claude.com/docs/en/statusline). Fields read:
 Mod file `mod/<session id>.json`, written by the companion mod (companion/hooks/register.js), format 1:
 
     {"format": 1, "source": "mod", "session_id": str, "environment": str, "captured_at": Unix ms (written),
-     "measured_at": Unix ms | null (the last session.measure),
+     "measured_at": Unix ms | null (the last session.measure),   (times on the mod's clock, see parse_mod)
      "model": str | null, "rate_limits": [{"kind": str, "percent": number, "resets_at": Unix s | null}],
      "cost_usd": number | null, "context_percent": number | null,
      "state": {"status": "busy" | "waiting" | "idle", "waiting_for": str | null, "since": Unix ms | null} | null,
@@ -96,7 +96,8 @@ def parse_status_line(data: object, stem: str, modified: float) -> Reading | Non
 
 
 def parse_mod(data: object, modified: float) -> Reading | None:
-    """A mod file's reading, or None when it is not format 1 of the companion mod."""
+    """A mod file's reading, or None when it is not format 1 of the companion mod. `modified` is the file's
+    modification time: the write time, and the anchor that moves the record's own times onto the reader's clock."""
     if not isinstance(data, dict) or data.get("format") != MOD_FORMAT or data.get("source") != MOD:
         return None
     session_id = data.get("session_id")
@@ -105,9 +106,11 @@ def parse_mod(data: object, modified: float) -> Reading | None:
     environment = data.get("environment")
     if not isinstance(environment, str) or not _ENVIRONMENT.fullmatch(environment):
         environment = "unknown"
+    # The record's times come from the clock of the machine Claude Code runs on (WSL may drift from Windows). The
+    # file's modification time is when it was written, on the reader's clock: every time is moved by the difference.
     written_ms = _number(data.get("captured_at"), 0)
     measured_ms = _number(data.get("measured_at"), 0)
-    written = modified if written_ms is None else written_ms / 1000
+    offset = 0.0 if written_ms is None else modified - written_ms / 1000
     windows = []
     limits = data.get("rate_limits")
     for item in limits if isinstance(limits, list) else []:
@@ -123,18 +126,19 @@ def parse_mod(data: object, modified: float) -> Reading | None:
         state = SessionState(
             status=raw_state["status"],
             waiting_for=_text(raw_state.get("waiting_for"), 40),
-            since=None if since_ms is None else since_ms / 1000,
+            since=None if since_ms is None else since_ms / 1000 + offset,
+            key=f"{session_id}@{since_ms}",
         )
     return Reading(
         source=MOD,
         session_id=session_id,
         environment=environment,
-        captured_at=written if measured_ms is None else measured_ms / 1000,
+        captured_at=modified if measured_ms is None else measured_ms / 1000 + offset,
         windows=tuple(sorted(windows, key=lambda w: w.kind)),
         cost_usd=_number(data.get("cost_usd"), 0),
         context_percent=_number(data.get("context_percent"), 0, 100),
         model=_text(data.get("model")),
         state=state,
         ended=data.get("ended") is True,
-        updated_at=written,
+        updated_at=modified,
     )

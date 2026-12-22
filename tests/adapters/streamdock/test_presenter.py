@@ -10,8 +10,10 @@ from claude_monitor.domain.usage import STALE_AFTER
 from tests.factories import NOW, mod_reading, reading, window
 
 
-def snap(*readings, configured=True, acknowledged_at=None, now=NOW):
-    return snapshot.build(InboxContents(tuple(readings), configured, "inbox"), now, now - 3600, acknowledged_at)
+def snap(*readings, configured=True, acknowledged=False, now=NOW):
+    contents = InboxContents(tuple(readings), configured, "inbox")
+    built = snapshot.build(contents, now, now - 3600)
+    return snapshot.build(contents, now, now - 3600, built.sessions.waiting_keys if acknowledged else frozenset())
 
 
 def test_not_set_up():
@@ -62,7 +64,7 @@ def test_a_waiting_session_shows_on_the_usage_controls():
     assert old.attention and old.dim_value
     none = presenter.usage_picture(snap(waiting), {})
     assert none.attention and none.caption == "1 WAITING" and none.value == "--"
-    seen = presenter.usage_picture(snap(reading(), waiting, acknowledged_at=NOW), {})
+    seen = presenter.usage_picture(snap(reading(), waiting, acknowledged=True), {})
     assert not seen.attention and seen.caption == "USED"
 
 
@@ -96,7 +98,7 @@ def test_the_sessions_key():
     waiting = snap(mod_reading("a", "waiting", since=NOW - 10), mod_reading("b", "idle"))
     w = presenter.sessions_picture(waiting, {})
     assert (w.state, w.caption, w.attention) == ("waiting", "1 WAITING", True)
-    seen = presenter.sessions_picture(snap(*[mod_reading("a", "waiting", since=NOW - 10)], acknowledged_at=NOW), {})
+    seen = presenter.sessions_picture(snap(*[mod_reading("a", "waiting", since=NOW - 10)], acknowledged=True), {})
     assert (seen.state, seen.caption, seen.attention) == ("idle", "1 WAITING", False)
 
 

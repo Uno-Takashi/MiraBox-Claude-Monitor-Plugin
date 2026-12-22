@@ -126,7 +126,12 @@ domain  <-  application  <-  adapters  <-  composition roots
   keeps it while a status line's figures do not change; the mod writes `measured_at`), `written_at` the write time;
   a window's current reading is its latest reset time's highest share.
 - After `/clear` or a resume the process goes on under a new session id and no `session.start` fires: the mod
-  rebinds on the next event's `$.session.id()`.
+  rebinds on the next event's `$.session.id()`. `session.end` names the ending session in `e.sessionId`: use that, since
+  `$.session.id()` may already answer the next one there.
+- The mod's clock is not the plugin's (WSL drifts from Windows): a mod file's write time is its modification time,
+  its other times are moved by the same difference (`domain/formats.py`), and waits are acknowledged by identity.
+- Claude Code resolves a relative `$.fs` path under the session's working folder: the mod uses only an absolute
+  inbox.
 - In a POSIX shell the chained status line is grouped (`| { previous` newline `}`), or a command of several
   statements would lose its input; under PowerShell such a command is refused.
 - Claude Code in WSL cannot reach a Windows program at 127.0.0.1 in WSL's default NAT networking: the bridges write

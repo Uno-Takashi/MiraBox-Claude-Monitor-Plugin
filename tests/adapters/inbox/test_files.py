@@ -127,3 +127,9 @@ def test_a_file_that_cannot_be_removed_or_examined(tmp_path, monkeypatch):
 def test_a_file_where_the_folder_should_be(tmp_path):
     write(tmp_path / "inbox" / "mod", "not a folder")
     assert inbox(tmp_path).read().readings == ()
+
+
+def test_a_mod_file_is_timed_by_its_modification_time_not_by_the_mods_clock(tmp_path):
+    write(tmp_path / "inbox" / "mod" / "m-1.json", mod_json(now=NOW + 7200), mtime=NOW - 5)  # Claude Code 2 h ahead
+    r = inbox(tmp_path).read().readings[0]
+    assert r.written_at == NOW - 5 and r.state.since == NOW - 35

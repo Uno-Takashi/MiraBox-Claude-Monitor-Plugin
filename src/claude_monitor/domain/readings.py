@@ -57,7 +57,8 @@ class SessionState:
 
     status: str  # BUSY, WAITING or IDLE
     waiting_for: str | None = None  # "permission prompt", "input needed", ... while WAITING
-    since: float | None = None  # Unix time of the change to this status
+    since: float | None = None  # Unix time of the change to this status (on the plugin's clock)
+    key: str = ""  # what identifies this wait across reads (the session and the mod's own start time)
 
 
 @dataclass(frozen=True)

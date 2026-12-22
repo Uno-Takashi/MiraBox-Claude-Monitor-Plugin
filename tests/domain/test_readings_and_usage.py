@@ -3,7 +3,7 @@
 import pytest
 
 from claude_monitor.domain import usage
-from claude_monitor.domain.readings import FIVE_HOUR, MOD, SEVEN_DAY, STATUS_LINE, RateWindow
+from claude_monitor.domain.readings import FIVE_HOUR, MOD, SEVEN_DAY, STATUS_LINE, RateWindow, SessionState
 from tests.factories import NOW, mod_reading, reading, window
 
 
@@ -100,7 +100,7 @@ def test_sessions_counts_the_mods_newest_state_per_session():
     ]
     s = usage.sessions(rs)
     assert (s.busy, s.waiting, s.idle, s.total) == (1, 2, 1, 4)
-    assert s.waiting_since == NOW - 6
+    assert s.waiting_keys == {f"b@{NOW - 40}", f"c@{None}"}  # c's wait has no start: its key says so
 
 
 def test_a_busy_or_waiting_state_not_written_for_hours_counts_as_idle():
@@ -108,7 +108,7 @@ def test_a_busy_or_waiting_state_not_written_for_hours_counts_as_idle():
     away = mod_reading("b", "waiting", at=NOW - usage.STATE_EXPIRES - 60)
     fresh = mod_reading("c", "waiting", at=NOW - 60)
     s = usage.sessions([crashed, away, fresh], NOW)
-    assert (s.busy, s.waiting, s.idle) == (0, 1, 2) and s.waiting_since == fresh.state.since
+    assert (s.busy, s.waiting, s.idle) == (0, 1, 2) and s.waiting_keys == {f"c@{fresh.state.since}"}
     assert usage.sessions([crashed]).busy == 1  # without the time, nothing expires
 
 
@@ -117,6 +117,11 @@ def test_the_write_time_decides_a_sessions_latest_state():
     later = mod_reading("a", "waiting", at=NOW - 300, updated_at=NOW - 5)  # same figures, a newer state
     assert usage.sessions([later, measured]).waiting == 1
     assert later.written_at == NOW - 5 and reading("x").written_at == reading("x").captured_at
+
+
+def test_a_wait_keeps_the_key_the_parser_gave_it():
+    keyed = mod_reading("a", "waiting", state=SessionState("waiting", None, NOW - 1, key="a@1799999999000"))
+    assert usage.sessions([keyed]).waiting_keys == {"a@1799999999000"}
 
 
 def test_sessions_ignores_an_unknown_status():

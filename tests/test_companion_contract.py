@@ -33,7 +33,7 @@ import("./companion/hooks/register.js").then((m) => {
 def test_the_plugin_reads_what_the_mod_writes():
     out = subprocess.run([NODE, "--input-type=module", "-e", SCRIPT], cwd=ROOT, capture_output=True, timeout=60)
     assert out.returncode == 0, out.stderr.decode()
-    r = parse_mod(json.loads(out.stdout), 0)
+    r = parse_mod(json.loads(out.stdout), 1_800_000_005)  # read as written: the clocks agree
     assert r is not None and r.session_id == "abc-1" and r.environment == "wsl-Ubuntu" and r.model == "Opus"
     assert r.captured_at == 1_800_000_004 and r.updated_at == 1_800_000_005
     assert r.cost_usd == 1.25 and r.context_percent == 12

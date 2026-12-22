@@ -71,7 +71,7 @@ def test_file_names(stem, expected):
 
 
 def test_a_mod_record():
-    r = formats.parse_mod(mod_json(status="waiting", model=" Op\x00us "), NOW - 99)
+    r = formats.parse_mod(mod_json(status="waiting", model=" Op\x00us "), NOW)  # written at NOW: clocks agree
     assert r.source == MOD and r.session_id == "m-1" and r.environment == "windows"
     assert r.captured_at == NOW and r.model == "Opus" and r.cost_usd == 0.5 and r.context_percent == 12
     assert [(w.kind, w.percent) for w in r.windows] == [(FIVE_HOUR, 23.5), (SEVEN_DAY, 41.2)]
@@ -79,8 +79,17 @@ def test_a_mod_record():
 
 
 def test_a_mod_records_figures_are_as_old_as_their_measurement():
-    r = formats.parse_mod(mod_json(measured_at=(NOW - 600) * 1000), NOW - 99)
+    r = formats.parse_mod(mod_json(measured_at=(NOW - 600) * 1000), NOW)
     assert r.captured_at == NOW - 600 and r.updated_at == NOW and r.written_at == NOW
+
+
+def test_a_mod_record_from_a_skewed_clock_is_moved_onto_the_readers_clock():
+    """Claude Code in WSL two hours ahead of Windows: every time keeps its distance from the write."""
+    ahead = 7200
+    data = mod_json(status="waiting", now=NOW + ahead, measured_at=(NOW + ahead - 600) * 1000)
+    r = formats.parse_mod(data, NOW)  # the file's modification time, on the reader's clock
+    assert r.updated_at == NOW and r.captured_at == NOW - 600 and r.state.since == NOW - 30
+    assert r.state.key == f"m-1@{(NOW + ahead - 30) * 1000}"  # identity from the mod's own value: stable
 
 
 def test_a_mod_record_with_missing_or_odd_parts():

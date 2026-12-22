@@ -21,22 +21,22 @@ class Snapshot:
     today: usage.Today = usage.Today(None, 0)
     sessions: usage.Sessions = usage.Sessions()
     last_seen: dict[str, float] = field(default_factory=dict)  # when each source last wrote
-    acknowledged_at: float | None = None  # the last press of a sessions key
+    acknowledged: frozenset[str] = frozenset()  # the waits a sessions key press has acknowledged
 
     @property
     def unanswered(self) -> bool:
-        """A session waits for the person, and nobody acknowledged it since the wait began."""
-        s = self.sessions
-        if not s.waiting:
-            return False
-        return self.acknowledged_at is None or (s.waiting_since or 0.0) > self.acknowledged_at
+        """A session waits for the person, and nobody acknowledged this wait (a new wait is a new one). Compared by
+        identity, not by time: the mod's clock and the plugin's need not agree."""
+        return bool(self.sessions.waiting_keys - self.acknowledged)
 
     @property
     def has_readings(self) -> bool:
         return bool(self.last_seen)
 
 
-def build(contents: InboxContents, now: float, day_start: float, acknowledged_at: float | None = None) -> Snapshot:
+def build(
+    contents: InboxContents, now: float, day_start: float, acknowledged: frozenset[str] = frozenset()
+) -> Snapshot:
     readings = contents.readings
     last_seen: dict[str, float] = {}
     for r in readings:
@@ -50,11 +50,11 @@ def build(contents: InboxContents, now: float, day_start: float, acknowledged_at
         today=usage.today(readings, day_start),
         sessions=usage.sessions(readings, now),
         last_seen={k: last_seen[k] for k in (STATUS_LINE, MOD) if k in last_seen},
-        acknowledged_at=acknowledged_at,
+        acknowledged=acknowledged,
     )
 
 
-def read(inbox: Inbox, clock: Clock, acknowledged_at: float | None = None) -> Snapshot:
+def read(inbox: Inbox, clock: Clock, acknowledged: frozenset[str] = frozenset()) -> Snapshot:
     """Read the inbox and build the snapshot."""
     now = clock.now()
-    return build(inbox.read(), now, clock.day_start(now), acknowledged_at)
+    return build(inbox.read(), now, clock.day_start(now), acknowledged)

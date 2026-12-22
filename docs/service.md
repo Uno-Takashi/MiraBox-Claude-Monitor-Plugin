@@ -89,6 +89,11 @@ Written by `companion/hooks/register.js`:
 | `state` | `session.state`: `status` (`busy`, `waiting`, `idle`), `waitingFor`; `since` = when the status changed | |
 | `ended` | `session.end`, for the session the event names (`e.sessionId`) | an ended session no longer counts |
 
+Clocks: the record's times come from the clock of the machine Claude Code runs on, which can drift from the
+plugin's (WSL and Windows). The plugin takes the file's modification time as the write time and moves `measured_at`
+and `state.since` by the difference between it and `captured_at`. A wait is acknowledged by its identity (the
+session and the mod's own `since`), never by comparing times.
+
 The mod hooks only `session.start`, `session.measure`, `session.state` and `session.end`, passes every event on
 unchanged (also when its own work fails), writes one record at a time, and never reads prompts, messages, tool calls
 or project files. A `/clear` or a resume goes on under a new session id without a new `session.start`: the mod sees

@@ -35,7 +35,8 @@ CLOCK = FixedClock()
 
 def snap(scenario: str, acknowledged: bool = False):
     s = snapshot.read(SimulatedInbox(scenario, CLOCK), CLOCK)
-    return snapshot.Snapshot(**{**s.__dict__, "acknowledged_at": CLOCK.now() if acknowledged else None})
+    seen = s.sessions.waiting_keys if acknowledged else frozenset()
+    return snapshot.Snapshot(**{**s.__dict__, "acknowledged": seen})
 
 
 # (scenario, settings, caption)

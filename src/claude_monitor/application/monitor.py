@@ -40,7 +40,7 @@ class UsageMonitor:
         self._scheduler: Scheduler | None = None
         self._snapshot = Snapshot()
         self._busy = False
-        self._acknowledged_at: float | None = None
+        self._acknowledged: frozenset[str] = frozenset()
         self._last_logged: str | None = None
 
     @property
@@ -84,7 +84,7 @@ class UsageMonitor:
         def job() -> None:
             try:
                 with self._lock:
-                    acknowledged = self._acknowledged_at
+                    acknowledged = self._acknowledged
                 fresh = snapshot.read(self.inbox, self.clock, acknowledged)
                 self._last_logged = None
                 self._set(fresh)  # before the next read may start, so an older snapshot never follows a newer one
@@ -97,17 +97,17 @@ class UsageMonitor:
         self._run(job)
 
     def acknowledge(self) -> None:
-        """The person saw the sessions that wait now: stop highlighting them until another one waits."""
-        now = self.clock.now()
+        """The person saw the sessions that wait now: stop highlighting these waits (another one shows again)."""
         with self._lock:
-            self._acknowledged_at = now
-            current = replace(self._snapshot, acknowledged_at=now)
+            waits = self._snapshot.sessions.waiting_keys
+            self._acknowledged = (self._acknowledged | waits) if len(self._acknowledged) < 1000 else waits
+            current = replace(self._snapshot, acknowledged=self._acknowledged)
         self._set(current)
 
     def _set(self, fresh: Snapshot) -> None:
         with self._lock:
-            if self._acknowledged_at is not None and fresh.acknowledged_at != self._acknowledged_at:
-                fresh = replace(fresh, acknowledged_at=self._acknowledged_at)  # a read that began before a press
+            if fresh.acknowledged != self._acknowledged:
+                fresh = replace(fresh, acknowledged=self._acknowledged)  # a read that began before a press
             self._snapshot = fresh
             callbacks = list(self._subscribers.items())
         for key, callback in callbacks:
