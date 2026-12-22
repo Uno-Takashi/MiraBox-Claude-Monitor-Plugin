@@ -33,8 +33,18 @@ ring, the working dots and the exclamation mark. Every candidate passes
 Chosen: **P-T, geometric**, used in white for the plugin, category and action-list icons. The sheet shows each icon
 at 144x144 with its 72x72 actions-list size below.
 
-Still to draw after the choice: the category icon at 56x56 (from the plugin icon, simplified if needed) and the
-"offline" sessions picture (the `off` treatment).
+The chosen SVGs are in `design/final/`, named after the images they become: `plugin.svg` and `category.svg` (the
+gauge, 144x144 and 56x56), `icon-usage.svg` and `icon-usagekey.svg` (the ring, 72x72), `icon-sessions.svg` (the
+window, 72x72) and `key-sessions-idle.svg`, `-busy.svg`, `-waiting.svg` (the sessions key's pictures). The 56x56
+category icon keeps the full gauge; it stays legible (`docs/images/icons.png`). The "no data" and "not set up"
+pictures of the sessions key are the idle picture in grey (`#5a5a5a`).
+
+The PNGs are drawn by `src/claude_monitor/adapters/render/icons.py` with the same coordinates as these SVGs (Pillow,
+supersampled 4x), not exported by `svg-tools.mjs export`: its optional SVG renderer is not installed here, and the
+skill's fallback is to redraw the chosen icon with the plugin's Pillow renderer. That also lets the sessions key
+colour its marks per theme at run time, and lets CI check the committed PNGs (`scripts/make_images.py`). Compared side
+by side with the SVG sheets, the drawings match. If the SVG renderer is installed later, `svg-tools.mjs export` can
+replace the static icons with the SVG renders.
 
 Round 2 (colour, provisional family **rounded**, picked only to show the treatments):
 `docs/design/colour-round-1/sheet.png`. Columns: mono, flat, duotone, gradient, pastel, neon, off.
@@ -49,8 +59,8 @@ Round 2 (colour, provisional family **rounded**, picked only to show the treatme
 | AJ-AP | sessions, waiting | mint |
 
 These treatments only showed what colour does; the user chose the geometric family in white. The coloured themes
-(below) colour the sessions key's working dots and exclamation mark: amber for waiting in `status`, the accent sky
-blue `#38bdf8` in `accent`.
+(below) colour the sessions key's marks: in `status` the exclamation mark of a waiting session takes the status
+theme's attention blue `#60a5fa` (the working squares stay white); in `accent` both take the sky blue `#38bdf8`.
 
 ## Control bar
 
@@ -111,6 +121,13 @@ Sources: `design/key-a.svg`, `design/key-b.svg`, `design/states-key.json`. The 7
 come from the sheet tool and do not matter for key faces.
 
 Chosen: **B "number and bar"** (columns D-F).
+
+## As built
+
+`docs/images/` shows the plugin's own pictures, drawn from the simulator's scenarios: `knob-states.png` (layout A,
+every state, then status and accent), `key-states.png` (key face B), `sessions-states.png` and `icons.png`. They follow
+the chosen mockups; Pillow's built-in font replaces Segoe UI, and long values shrink to fit. The old-reading state
+shows its age as the caption ("25 MIN AGO") instead of the mockup's "OFFLINE": the readings are old, not unreachable.
 
 ## Regenerating
 

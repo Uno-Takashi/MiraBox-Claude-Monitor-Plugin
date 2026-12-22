@@ -151,6 +151,16 @@ noted, not read.
   - Whether `/usage` in `-p` mode spends model tokens (inferred: no).
   - macOS as a whole.
 
+### After building 0.1.0 (2026-12-22)
+
+- Verified here: the POSIX bridge (tests on Linux) and the PowerShell bridge with Windows PowerShell on Windows 11
+  (raw bytes kept, non-ASCII text intact, the file replaced in place, `-Pass` passes the same bytes on; about 0.25 s
+  per run); the installer and the command line on temporary configuration folders, also as frozen binaries on Windows
+  and Linux; the plugin as a frozen Windows binary against a fake Stream Dock, on the simulator and on a temporary
+  inbox folder; the mod's record read by the plugin's parser (contract test).
+- Still not verified, for a session with the user: the status line bridge and the mod in live Claude Code sessions
+  (terminal, VS Code extension, desktop app's Code tab, WSL), the plugin on the real N4 Pro, and macOS.
+
 ## Risks and safety rules
 
 - **Never** read OAuth tokens, `.credentials.json`, the macOS Keychain, browser cookies or `.env` files; never

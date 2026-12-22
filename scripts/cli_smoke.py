@@ -87,7 +87,8 @@ def smoke(exe: Path, tmp: Path, version: str) -> int:
     assert status["windows"]["seven_day"]["percent"] == 63 and status["sessions"]["busy"] == 2
     read = json.loads(out["status --inbox (a status line file)"])
     assert read["configured"] and read["windows"]["five_hour"]["percent"] == 12, read
-    assert "Not changed" in out["bridge install without --yes"]
+    # Not changed either way: refused as no terminal, or (Windows, where NUL counts as a terminal) no answer
+    assert "Nothing was changed." in out["bridge install without --yes"]
     shown = out["bridge show"]
     assert "Bridge installed: yes" in shown and f"Inbox: {inbox.as_posix()}" in shown and "echo mine" in shown, shown
     restored = json.loads(settings.read_text(encoding="utf-8"))

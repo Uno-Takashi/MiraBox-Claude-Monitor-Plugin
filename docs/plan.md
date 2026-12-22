@@ -1,125 +1,93 @@
-# Integration plan: Claude Monitor plugin for MiraBox Stream Dock
+# Integration plan: Claude Monitor (Unofficial) for MiraBox Stream Dock
 
 Proposed on 2026-12-22 and confirmed by the user the same day, with the decisions recorded in
 [feasibility.md](feasibility.md#decisions): only the status line bridge and the companion Claude Code mod are built.
-Unofficial; not affiliated with or endorsed by Anthropic. The feasibility report is [feasibility.md](feasibility.md); the design candidates are in
-[design.md](design.md).
+Unofficial; not affiliated with or endorsed by Anthropic. This page describes what version 0.1.0 does.
 
 ## Goal
 
 See Claude usage at a glance on the Stream Dock N4 Pro control bar and keys:
 
 - the plan's 5-hour and weekly windows, with the time until each resets;
-- tokens and an estimated cost;
+- the context and estimated cost of Claude Code sessions;
 - whether a Claude Code session is working or waiting for you.
 
-It should work however Claude is used: Claude Code in a terminal (Windows, WSL, macOS), the VS Code extension,
-the desktop app's Code tab, and the chat apps through the shared plan limits.
+It should work however Claude is used: Claude Code in a terminal (Windows, WSL, macOS), the VS Code extension, the
+desktop app's Code tab, and the chat apps through the shared plan windows.
 
 ## Environment
 
-- Service: Claude, Pro / Max / Ultra subscription (plan windows), optionally a Claude Console organization (API
-  usage and cost). Claude Code 2.1.353 in WSL and current versions on Windows on the developer's PC.
+- Service: Claude, Pro / Max / Ultra subscription (the plan windows exist only there). Claude Code 2.1.353 in WSL and
+  current versions on Windows on the developer's PC.
 - Stream Dock device: N4 Pro (keys 144x144, knob segment 176x112). Stream Dock version on this PC: to confirm in
   step 15 (the sibling plugins verified 3.10.206).
-- Operating systems: Windows 11 (tested here), macOS 11 or later (built by CI, test procedure in
-  [testing-macos.md](testing-macos.md)). Stream Dock has no Linux version.
-- Plugin id: `com.unotakashi.claudemonitor`. Language: Python 3.12, websocket-client, Pillow, PyInstaller, as in
-  the sibling plugins.
+- Operating systems: Windows 11 (built and smoke-tested here), macOS 11 or later (built by CI, test procedure in
+  [testing-macos.md](testing-macos.md)). Stream Dock has no Linux version; the command line runs on Linux and WSL.
+- Plugin id: `com.unotakashi.claudemonitor`. Python 3.12, websocket-client, Pillow, PyInstaller, as in the sibling
+  plugins; the mod in plain JavaScript.
 
 ## Actions
 
 | UUID suffix | Controller | Shows | Press | Turn | Settings |
 |---|---|---|---|---|---|
-| `usage` | Knob | One meter at a time: the meter's name, the time until its reset, the share used in large type, its state (used, near limit, limit, offline, no data, set up), a bar with a pace tick. A badge when a session waits for you | Read again now (also runs the `/usage` source once, if enabled) | Next / previous meter, stopping at the ends: 5-hour, weekly, per-model weekly (with `/usage`), context of the latest session, tokens today, estimated cost today | Sources, meters to step through, warning threshold (default 80 %), theme (`mono` default), environments (Windows, WSL distribution, both) |
-| `usage-key` | Keypad | The same meter on a key face (layout chosen from the key-face sheet) | Next meter, wrapping around | - | Same as the knob |
-| `sessions` | Keypad | Claude Code sessions across the chosen environments: an icon for idle, working or waiting for you, with the count as the title ("2", "1 waiting") | Acknowledge: stop highlighting the sessions that wait now, until a new one waits | - | Sources (hooks, `claude agents --json`, session registry), environments, count idle sessions or not |
-| `sessions-knob` (optional, later) | Knob | Session list: name, state, model, context % | Acknowledge | Step through sessions | Same as `sessions` |
+| `usage` | Knob | Layout A: the meter's name, a clock and the time until its reset, the share in large type, the state (USED, NEAR LIMIT, LIMIT, an age, NO DATA, SET UP), the other window, a bar with a pace tick; a badge and "N WAITING" when a session waits | Read the inbox again (also a tap on the screen above it) | Next / previous meter, stopping at the ends: 5-hour, weekly, context, today | `meter`, `threshold` (50-90, default 80), `theme` (`mono` default, `status`, `accent`) |
+| `usagekey` | Keypad | Key face B: the same, stacked | Next meter, wrapping around | - | Same as the knob |
+| `sessions` | Keypad | The terminal icon: idle (cursor), working (three squares), waiting (exclamation mark), and a caption ("2 BUSY", "1 WAITING", "1 IDLE", "NO DATA", "SET UP") | Acknowledge the sessions that wait now | - | `theme` |
 
-Every action shows the same data source states: `--` until a first reading, the last reading dimmed with its age
-when the source goes quiet, "SET UP" when no source is configured.
+A turn or press that changes the meter saves it in the action's settings. Every picture is resent when anything on
+it changes and never when identical.
 
-## Sources and settings
+## Sources
 
-One shared poller per source, running only while a control that needs it is visible. Each source is chosen in
-the property inspector (a multi-select "Sources" with "Auto" as the default).
+| Source | Reads | When |
+|---|---|---|
+| Status line bridge (`bridge.sh`, `bridge.ps1`) | Claude Code's status line input, saved as `<inbox>/statusline/<environment>--<session>.json`: the plugin reads `rate_limits`, `cost.total_cost_usd`, `context_window.used_percentage`, `model`, `session_id` | Claude Code runs it after each assistant message; the plugin polls every 2 s |
+| Companion mod (`claude-monitor-bridge`) | `<inbox>/mod/<session>.json` (format 1): windows, cost, context, model, state, ended | Claude Code fires `session.measure` / `session.state`; the plugin polls every 2 s |
 
-| Source | Default | Reads | Interval |
-|---|---|---|---|
-| Status line bridge (official) | on in Auto | Files the bridge writes: `<bridge dir>/statusline/<session_id>.json`. The plugin reads only `rate_limits`, `cost`, `context_window`, `model`, `session_id` and the write time | Check the file times every 2 s |
-| Companion mod (official; a separate Claude Code plugin, if chosen) | on in Auto | `<bridge dir>/mod/<session>.json`: `rateLimits`, `cost`, `context`, activity | Every 2 s |
-| Hooks bridge (official) | on in Auto | `<bridge dir>/hooks/<session_id>.json`: last event, notification type, time | Every 2 s |
-| `/usage` through the user's `claude` (official, experimental) | off; opt-in, after consent | Runs `claude -p "/usage" --output-format stream-json --no-session-persistence` (Windows, `wsl.exe -d <distro> -- <claude>`, or macOS) and reads `usage_report` | Every 10 min while visible, plus on a press; never more often than every 60 s |
-| `claude agents --json` (official) | on in Auto when `claude` is found | `status`, `waitingFor`, `kind` | Every 5 s while the sessions key is visible |
-| Session registry (undocumented) | off; opt-in | `~/.claude/sessions/*.json`: `status`, `entrypoint`, `updatedAt` only | Every 3 s |
-| Transcripts (undocumented) | off; opt-in | New lines of `~/.claude/projects/**/*.jsonl`: `message.usage`, `message.model`, `timestamp`, ids for de-duplication only | Tail changed files every 10 s |
-| Admin API (official, API organizations) | off; opt-in | `GET /v1/organizations/usage_report/messages` (today, 1-hour buckets), `GET /v1/organizations/cost_report` (this month) | Every 5 min while visible |
+`<inbox>` is the plugin's own folder (`%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`, macOS
+`~/Library/Application Support/ClaudeMonitorStreamDock/inbox`); Claude Code in WSL writes into the Windows folder
+through `/mnt/c`. Merging: the newest reading of each window wins (the windows are account-wide); a window is dropped
+once its reset time has passed; a reading older than 15 minutes is shown dimmed with its age; today's cost is the
+sum of each session's latest cost since local midnight; the sessions key counts the mod's newest state per session.
 
-`<bridge dir>` is the plugin's own folder for incoming data:
-
-- Windows: `%LOCALAPPDATA%\ClaudeMonitorStreamDock\`. The WSL bridge writes there through `/mnt/c/...`, because
-  WSL in NAT mode cannot reach Windows at `127.0.0.1`.
-- macOS: `~/Library/Application Support/ClaudeMonitorStreamDock/`.
-
-Merging:
-
-- Plan windows are account-wide, so the newest reading from any source wins. A window is dropped once its reset
-  time passes, as Claude Code does.
-- Readings older than 15 minutes are shown dimmed with their age.
-- Several environments are summed for sessions and tokens and kept apart for plan windows (feasibility open
-  question: several accounts).
+Not built (see feasibility.md): `/usage` runs, hooks, `claude agents --json`, transcripts, the session registry,
+OpenTelemetry, the Admin API, OAuth tokens and cookies.
 
 ## Service calls
 
-| Gesture or timer | Call | Read / write | Expected latency |
+| Gesture or timer | What happens | Read / write | Latency |
 |---|---|---|---|
-| Timer while a control is visible | Read the bridge files (stat, then read changed files) | read, local | < 10 ms; files on `\\wsl.localhost` slower (to measure) |
-| Knob press, or the 10-minute timer (if enabled) | `claude -p "/usage" --output-format stream-json --no-session-persistence` | read (through Claude Code) | Seconds (Claude Code start-up); to measure in the probe |
-| Timer for the sessions key | `claude agents --json` | read, local | < 2 s (to measure) |
-| 5-minute timer (if enabled) | Admin API usage and cost report | read, HTTPS | < 2 s; data about 30 min late (usage), daily (cost) |
+| Every 2 s while an action is visible | List the inbox's two folders, parse the files that changed | read, local | milliseconds |
+| Knob press or tap | The same, at once | read, local | milliseconds |
+| `claude-monitor bridge install` / `uninstall` (the person, with consent) | Change Claude Code's `settings.json` (backup first) and write or delete the bridge files | write, local | - |
 
-Polling budget: local reads are free. `/usage`: at most 6 runs an hour while visible (about 144 a day if left
-on all day). Admin API: 288 calls a day at most, well under the documented "once per minute".
+No network request anywhere. Polling budget: a folder listing every 2 seconds while visible.
 
 ## Feedback
 
-- While waiting for a first reading: `--`.
-- On a failed read: the last value stays, dimmed after 15 minutes with "OFFLINE" and its age. `showAlert` only on
-  a press whose refresh failed.
-- Limit reached: "LIMIT" with the time until the reset; the status theme turns it red.
-- A session waiting for permission or input: a badge on the usage controls; the sessions key shows its "waiting"
-  picture until acknowledged or answered.
+- Before the first reading: the state image (`--`), then "SET UP" (no inbox) or "NO DATA".
+- A failed read: the last snapshot stays; logged once per distinct message.
+- Old readings: dimmed with their age; the time to the reset stays right.
+- Limit reached: "LIMIT" and the time until the reset (red in `status`).
+- A session waiting: the sessions key's exclamation mark and "N WAITING", a badge on the usage controls, until a
+  sessions key is pressed or the wait ends.
 
 ## Credentials
 
-- None for the default sources: Claude Code writes the data on the user's machine.
-- `/usage`: the user's existing Claude Code sign-in, used by Claude Code itself. The plugin never reads, stores
-  or forwards tokens.
-- Admin API: an Admin API key from `ANTHROPIC_ADMIN_KEY` in the environment, or from `credentials.env` next to
-  the executable (or the file named by `PLUGIN_CREDENTIALS_FILE`). Never in settings, the manifest or logs. The
-  README warns that this key manages the whole organization.
-- Never: `.credentials.json`, the macOS Keychain, browser cookies, `api.anthropic.com/api/oauth/*`, claude.ai
-  endpoints.
+None. The bridge and the mod run inside the user's own Claude Code; the plugin reads files. Nothing reads Claude
+sign-ins (`.credentials.json`, the Keychain), API keys or cookies.
 
 ## Safety
 
-- Allowed writes, at run time: only the plugin's own files (logs, its bridge folder's cleanup of files older than
-  a day).
-- Setup helper (only when the user asks, with a backup): add the bridge's `statusLine` and `hooks` entries to the
-  user's Claude Code settings. An existing status line command is kept and chained. Or show the snippet for the
-  user to paste.
-- Never send a prompt to Claude, never start a session that spends tokens. `/usage` is the only command the
-  plugin may run through Claude Code, and only after consent.
-- Never print or log message content, prompts, file paths of projects, or tokens. Logs carry counts and states
-  only.
-- No network requests unless the Admin API source is enabled.
+- Writes at run time: only the plugin's inbox clean-up (its own `*.json` / `*.tmp` older than a day) and its log.
+- Claude Code's settings change only through `claude-monitor bridge install` / `uninstall`, after showing the change
+  and asking, with a backup; an existing status line is kept and chained; a broken `settings.json` is never touched.
+- The mod only writes its own records; it never reads prompts, messages or files, and passes every event on unchanged.
+- Never: network requests, sending prompts, starting Claude Code, installing anything into Claude Code by itself.
 
 ## Tests
 
-- Tests never touch the real Claude account, the real `~/.claude` or the network.
-- Fakes:
-  - fixture folders with synthetic status line JSON, hook files, mod files, session registry files and
-    transcripts (no real data);
-  - a fake `claude` executable that prints recorded `agents --json` and `stream-json` output;
-  - a local fake HTTP server for the Admin API;
-  - the skill's fake Stream Dock (`fake-streamdock.mjs`) for end-to-end runs.
+- Real Claude Code, the real `~/.claude`, the network and Stream Dock are never used by tests.
+- Fakes: `FakeInbox`, `FakeClock`, a manual scheduler, held jobs, temporary inbox and configuration folders, the
+  simulator's scenarios, a fake Stream Dock (`websockets`, and the skill's `fake-streamdock.mjs`), a fake `$` for the
+  mod, and the contract test between the mod and the parser.
