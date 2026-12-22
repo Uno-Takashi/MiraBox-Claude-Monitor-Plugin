@@ -1,5 +1,6 @@
 """One version everywhere: pyproject.toml, the plugin's manifest.json, claude_monitor._version and the companion
-Claude Code mod (its plugin.json and the repository's marketplace entry)."""
+Claude Code mod (its plugin.json, and the repository's marketplace: the mod's entry and the marketplace metadata).
+scripts/package.py checks the same files against a release tag."""
 
 import json
 import tomllib
@@ -21,3 +22,4 @@ def test_versions_agree():
     marketplace = load(".claude-plugin/marketplace.json")
     entries = {p["name"]: p for p in marketplace["plugins"]}
     assert __version__ == project == manifest["Version"] == mod["version"] == entries[mod["name"]]["version"]
+    assert marketplace["metadata"]["version"] == project
