@@ -33,7 +33,7 @@ jobs:
       - name: Tests with coverage (fails under the threshold in pyproject.toml)
         run: uv run pytest --cov --cov-report=term-missing
       - name: Tests of the companion mod (a fake Claude Code, temporary folders)
-        run: node --test companion/test
+        run: node --test "companion/test/*.test.mjs"
       - name: Images are up to date
         run: |
           uv run python scripts/make_images.py

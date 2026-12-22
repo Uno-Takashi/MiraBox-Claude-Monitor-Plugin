@@ -11,7 +11,7 @@ uv sync                      # create .venv with the runtime and dev dependencie
 uv run pytest -q             # all tests with branch coverage (fails under 99 %), incl. end-to-end runs
 uv run ruff check .          # lint
 uv run ruff format .         # format
-node --test companion/test   # the mod's tests, with a fake Claude Code
+node --test "companion/test/*.test.mjs"   # the mod's tests, with a fake Claude Code
 ```
 
 The tests need no Claude Code, no network and no real configuration. They use:

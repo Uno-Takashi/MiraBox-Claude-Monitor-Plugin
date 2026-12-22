@@ -7,6 +7,8 @@ import re
 from pathlib import Path
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+# A glob, not a folder: Node 22 and 24 do not take a folder as a test path (Node 26 does)
+NODE_TESTS = 'node --test "companion/test/*.test.mjs"'
 
 
 def text(name: str) -> str:
@@ -27,13 +29,13 @@ def test_the_checks_are_one_reusable_workflow():
         "uv run ruff check .",
         "uv run ruff format --check .",
         "uv run pytest",
-        "node --test companion/test",
+        NODE_TESTS,
         "scripts/make_images.py",
         "scripts/screenshots.py",
     ):
         assert check in t, check
     assert "git diff --exit-code -- com.unotakashi.claudemonitor.sdPlugin/static/img docs/images" in t
-    assert t.index("actions/setup-node@") < t.index("node --test companion/test")
+    assert t.index("actions/setup-node@") < t.index(NODE_TESTS)
 
 
 def test_ci_runs_the_checks_and_the_build():

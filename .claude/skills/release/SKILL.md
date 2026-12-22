@@ -67,7 +67,7 @@ prepared it), skip to step 5 with that PR merged.
    they are true now, and that user-facing text still says the plugin is unofficial and not affiliated with or
    endorsed by Anthropic.
 6. Checks: `uv run pytest -q` (coverage at least 99 %), `uv run ruff check . && uv run ruff format --check .` and
-   `node --test companion/test`.
+   `node --test "companion/test/*.test.mjs"`.
 7. Commit `chore(release): <T>`, push, open the PR (fill in `.github/pull_request_template.md`; list the user-visible
    changes). Wait for CI: the build matrix (Windows, macOS, Linux) must pass, since the release builds the same way.
    Then merge with `gh pr merge --merge` (this publishes the companion mod's new version) and

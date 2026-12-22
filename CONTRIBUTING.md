@@ -25,7 +25,7 @@ Never paste prompts, messages, tokens or keys: the plugin does not need them. A 
    in-memory fakes in `tests/application/fakes.py`). Keep the dependency rule of the layers
    (`tests/test_architecture.py`).
 2. `uv run pytest -q`, `uv run ruff check .` and `uv run ruff format --check .` must pass; if you changed the
-   companion mod, `node --test companion/test` too.
+   companion mod, `node --test "companion/test/*.test.mjs"` too.
 3. If you changed the pictures, run `scripts/make_images.py` and `scripts/screenshots.py` and commit the PNGs.
 4. Add a line to `CHANGELOG.md` under *Unreleased* for user-visible changes.
 5. Write code, comments and docs in English, and keep user-facing text saying that the plugin is unofficial.

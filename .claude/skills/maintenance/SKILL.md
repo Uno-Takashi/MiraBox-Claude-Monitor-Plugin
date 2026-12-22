@@ -70,7 +70,7 @@ versions) apply here.
    `uvx --from actionlint-py actionlint .github/workflows/*.yml`.
 3. **Node.js in CI**: `test.yml` pins the major that runs the companion mod's tests (`node-version`, an LTS line;
    the Dev Container's `lts` follows the newest LTS by itself). Move it to a newer LTS line before the pinned one
-   reaches its end of life (<https://nodejs.org/en/about/previous-releases>), and run `node --test companion/test`
+   reaches its end of life (<https://nodejs.org/en/about/previous-releases>), and run `node --test "companion/test/*.test.mjs"`
    on it.
 4. **Merging**: no CI builds the Dev Container, and a container cannot rebuild itself.
    - Lockfile-only changes, feature minor/patch updates, Actions and Node.js updates: merge when CI is green (CI runs
@@ -104,7 +104,7 @@ versions) apply here.
    ```bash
    uv run ruff check . && uv run ruff format --check .
    uv run pytest --cov                       # fails under the threshold in pyproject.toml
-   node --test companion/test
+   node --test "companion/test/*.test.mjs"
    uv run python scripts/make_images.py && uv run python scripts/screenshots.py && git status --short
    uv run python cli.py --simulator normal status
    ```
@@ -123,7 +123,7 @@ Since the last review (§1), read:
    `gh api "repos/anthropics/claude-code/commits?path=mods/types/claude-code.d.ts&since=<date>"`. Check the events
    and calls the companion mod uses (`companion/hooks/register.js`: `session.start`, `session.measure`,
    `session.state`, `session.end`, `$.session`, `$.fs`, `$.env`, `$.clock`). A change that breaks the mod: fix it in a PR with
-   `node --test companion/test` updated (the fake `$` answers as the types describe); the mod's version moves with
+   `node --test "companion/test/*.test.mjs"` updated (the fake `$` answers as the types describe); the mod's version moves with
    the project's (§8).
 3. **Anthropic's terms** ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)): re-read
    what it says about credentials, usage limits and third-party tools. The plugin must keep reading only what Claude

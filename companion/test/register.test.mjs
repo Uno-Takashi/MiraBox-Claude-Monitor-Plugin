@@ -1,4 +1,4 @@
-// Tests of the companion mod with a fake Claude Code: node --test companion/test
+// Tests of the companion mod with a fake Claude Code: node --test "companion/test/*.test.mjs"
 // The fake `$` answers like the mods API types describe (claude-code/mods/types/claude-code.d.ts); every value is
 // made up, and every file goes to a temporary folder.
 import assert from "node:assert/strict"

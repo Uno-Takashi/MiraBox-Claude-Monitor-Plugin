@@ -32,7 +32,8 @@ def main() -> int:
         return 2
     version = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     with tempfile.TemporaryDirectory() as tmp:
-        return smoke(exe, Path(tmp), version)
+        # resolved, as the command line resolves --inbox (macOS /private/var/..., Windows' long form of TEMP)
+        return smoke(exe, Path(tmp).resolve(), version)
 
 
 def smoke(exe: Path, tmp: Path, version: str) -> int:

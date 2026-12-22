@@ -28,7 +28,7 @@
     },
     "ghcr.io/devcontainers/features/git:1": {},
     "ghcr.io/devcontainers/features/github-cli:1": {},
-    // Node.js for Claude Code (installed with npm) and for the companion mod's tests (node --test companion/test).
+    // Node.js for Claude Code (installed with npm) and for the companion mod's tests (node --test "companion/test/*.test.mjs").
     "ghcr.io/devcontainers/features/node:2": {
       "version": "lts"
     },

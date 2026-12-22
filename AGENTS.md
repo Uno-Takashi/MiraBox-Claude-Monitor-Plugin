@@ -20,7 +20,7 @@ endorsed by Anthropic or MiraBox.**
 uv sync                                   # set up
 uv run pytest -q                          # tests with branch coverage (fails under 99 %); no Claude Code needed
 uv run ruff check . && uv run ruff format --check .
-node --test companion/test                # the companion mod's tests (Node.js 22+)
+node --test "companion/test/*.test.mjs"   # the companion mod's tests (Node.js 22+)
 uv run python cli.py --simulator waiting status   # the command line on a simulated inbox
 uv run python scripts/make_images.py      # after changing adapters/render (static/img)
 uv run python scripts/screenshots.py      # regenerate docs/images
@@ -104,7 +104,7 @@ domain  <-  application  <-  adapters  <-  composition roots
 - **Tests.** Organised by layer (`tests/domain`, `tests/application` with the fakes in `tests/application/fakes.py`,
   `tests/adapters/*`, `tests/e2e`), with builders in `tests/factories.py` (made-up values only). Every behaviour change
   comes with tests that need no Claude Code, no network and no real configuration. `uv run pytest -q` (branch
-  coverage at least 99 %), ruff and `node --test companion/test` must pass.
+  coverage at least 99 %), ruff and `node --test "companion/test/*.test.mjs"` must pass.
 - **Pictures.** Change drawing only in `adapters/render`; regenerate `static/img` and `docs/images` with the scripts
   and commit the PNGs (CI checks they are up to date). `mono` stays the default theme. The icons follow
   `design/final/*.svg`; change both together.

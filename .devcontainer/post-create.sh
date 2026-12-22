@@ -48,4 +48,4 @@ claude --version 2>/dev/null || true
 
 echo "==> Quick check (simulated inbox, and the companion mod's tests)"
 uv run python cli.py --simulator normal status || true
-node --test companion/test || true
+node --test "companion/test/*.test.mjs" || true
