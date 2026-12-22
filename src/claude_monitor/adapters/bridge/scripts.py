@@ -6,7 +6,8 @@ JSON unchanged as `<inbox>/statusline/<environment>--<session id>.json` and prin
 it prints the same bytes again, so the status line command the person had before keeps working after a pipe:
 `<bridge> statusline <inbox> --pass | <previous command>`. The bridges never send anything over a network.
 
-- `bridge.sh`: POSIX shell (Linux, WSL, macOS, Git Bash). Needs only `cat`, `sed`, `tr`, `cut`, `mkdir`, `mv`.
+- `bridge.sh`: POSIX shell (Linux, WSL, macOS, Git Bash). Needs only `cat`, `grep`, `head`, `sed`, `tr`, `cut`,
+  `mkdir`, `mv`. Its files are readable by the user only (`umask 077`); empty input writes nothing.
 - `bridge.ps1`: Windows PowerShell 5.1 or later, for Windows, where Claude Code runs the status line through
   PowerShell when Git Bash is missing. Reads and writes raw bytes, so non-ASCII text survives.
 """
@@ -23,19 +24,24 @@ BRIDGE_SH = f"""#!/bin/sh
 # Usage (as a Claude Code status line command): sh bridge.sh statusline <inbox> [--pass]
 # Saves the status line input (JSON on standard input) as <inbox>/statusline/<environment>--<session id>.json and
 # prints nothing; with --pass it prints the JSON again for the next command in a pipe. Sends nothing anywhere.
+umask 077
 mode=$1
 inbox=$2
 pass=$3
 [ "$mode" = statusline ] && [ -n "$inbox" ] || exit 0
 json=$(cat; printf x)
 json=${{json%x}}
-pattern='s/.*"session_id"[[:space:]]*:[[:space:]]*"\\([A-Za-z0-9_.-]\\{{1,100\\}}\\)".*/\\1/p'
-sid=$(printf '%s' "$json" | tr -d '\\r\\n' | sed -n "$pattern")
+[ -n "$json" ] || exit 0
+key='"session_id"[[:space:]]*:[[:space:]]*"[A-Za-z0-9_.-]\\{{1,100\\}}"'
+sid=$(printf '%s' "$json" | tr -d '\\r\\n' | grep -o "$key" | head -n 1 | sed 's/.*"\\([^"]*\\)"$/\\1/')
 [ -n "$sid" ] || sid=unknown
 if [ -n "${{WSL_DISTRO_NAME:-}}" ]; then
   env="wsl-$WSL_DISTRO_NAME"
 else
-  env=$(uname -s 2>/dev/null | tr 'A-Z' 'a-z')
+  case $(uname -s 2>/dev/null) in
+    MINGW*|MSYS*|CYGWIN*) env=windows ;;
+    *) env=$(uname -s 2>/dev/null | tr 'A-Z' 'a-z') ;;
+  esac
 fi
 env=$(printf '%s' "$env" | tr -c 'A-Za-z0-9_.-' '_' | cut -c1-40)
 [ -n "$env" ] || env=unknown
@@ -64,6 +70,7 @@ try {{
   $stdin.CopyTo($buffer)
   $bytes = $buffer.ToArray()
 }} catch {{ exit 0 }}
+if ($bytes.Length -eq 0) {{ exit 0 }}
 if ($Mode -eq 'statusline' -and $Inbox) {{
   try {{
     $text = [System.Text.Encoding]::UTF8.GetString($bytes)
@@ -76,7 +83,11 @@ if ($Mode -eq 'statusline' -and $Inbox) {{
     [System.IO.File]::WriteAllBytes($tmp, $bytes)
     if ([System.IO.File]::Exists($target)) {{ [System.IO.File]::Replace($tmp, $target, [NullString]::Value) }}
     else {{ [System.IO.File]::Move($tmp, $target) }}
-  }} catch {{ }}
+  }} catch {{
+    if ($tmp -and (Test-Path -LiteralPath $tmp)) {{
+      Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }}
+  }}
 }}
 if ($Pass) {{
   $out = [Console]::OpenStandardOutput()

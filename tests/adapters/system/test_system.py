@@ -53,15 +53,51 @@ def test_the_windows_inbox_from_wsl():
     def run(command):
         calls.append(command)
         if command[0] == "cmd.exe":
-            return "noise\r\nC:\\Users\\me\\AppData\\Local\r\n"
-        return "/mnt/c/Users/me/AppData/Local/ClaudeMonitorStreamDock/inbox\n"
+            return "noise\r\nC:\\Users\\山田\\AppData\\Local\r\n".encode("utf-16-le")
+        return "/mnt/c/Users/山田/AppData/Local/ClaudeMonitorStreamDock/inbox\n".encode()
 
-    assert paths.windows_inbox_from_wsl(run) == Path("/mnt/c/Users/me/AppData/Local/ClaudeMonitorStreamDock/inbox")
-    assert calls[1] == ["wslpath", "-u", "C:\\Users\\me\\AppData\\Local\\ClaudeMonitorStreamDock\\inbox"]
+    assert paths.windows_inbox_from_wsl(run) == Path("/mnt/c/Users/山田/AppData/Local/ClaudeMonitorStreamDock/inbox")
+    assert calls[0] == ["cmd.exe", "/d", "/u", "/c", "echo %LOCALAPPDATA%"]
+    assert calls[1] == ["wslpath", "-u", "C:\\Users\\山田\\AppData\\Local\\ClaudeMonitorStreamDock\\inbox"]
     with pytest.raises(OSError):
-        paths.windows_inbox_from_wsl(lambda c: "%LOCALAPPDATA%\r\n")
+        paths.windows_inbox_from_wsl(lambda c: "%LOCALAPPDATA%\r\n".encode("utf-16-le"))
     with pytest.raises(OSError):
-        paths.windows_inbox_from_wsl(lambda c: "" if c[0] == "wslpath" else "C:\\x")
+        paths.windows_inbox_from_wsl(lambda c: b"" if c[0] == "wslpath" else "C:\\x".encode("utf-16-le"))
+
+
+@pytest.mark.parametrize(
+    "error", [subprocess.CalledProcessError(1, "wslpath"), subprocess.TimeoutExpired("cmd.exe", 15), "bad bytes"]
+)
+def test_the_windows_inbox_lookup_fails_as_an_os_error(error):
+    def run(command):
+        if error == "bad bytes":
+            return b"\xff\xfe\x00" if command[0] == "wslpath" else "C:\\x".encode("utf-16-le")
+        raise error
+
+    with pytest.raises(OSError, match="cannot find the Windows inbox"):
+        paths.windows_inbox_from_wsl(run)
+
+
+def test_git_bash():
+    files = {
+        "C:/Program Files/Git/bin/bash.exe",
+        "D:/tools/bash.exe",
+        "C:/Users/me/AppData/Local/Programs/Git/bin/bash.exe",
+    }
+    exists = files.__contains__
+    assert (
+        paths.git_bash({"CLAUDE_CODE_GIT_BASH_PATH": "D:/tools/bash.exe"}, lambda n: None, exists)
+        == "D:/tools/bash.exe"
+    )
+    from_git = paths.git_bash({}, lambda n: "C:/Program Files/Git/cmd/git.exe", exists)
+    assert Path(from_git) == Path("C:/Program Files/Git/bin/bash.exe")
+    assert Path(paths.git_bash({"ProgramFiles": "C:/Program Files"}, lambda n: None, exists)) == Path(
+        "C:/Program Files/Git/bin/bash.exe"
+    )
+    user = paths.git_bash({"LOCALAPPDATA": "C:/Users/me/AppData/Local"}, lambda n: None, exists)
+    assert Path(user) == Path("C:/Users/me/AppData/Local/Programs/Git/bin/bash.exe")
+    assert paths.git_bash({}, lambda n: None, exists) is None
+    assert paths.git_bash() is None or isinstance(paths.git_bash(), str)
 
 
 def test_the_runner(monkeypatch):
@@ -69,10 +105,10 @@ def test_the_runner(monkeypatch):
 
     def fake_run(command, **kwargs):
         seen.update(kwargs, command=command)
-        return subprocess.CompletedProcess(command, 0, stdout="out")
+        return subprocess.CompletedProcess(command, 0, stdout=b"out")
 
     monkeypatch.setattr(paths.subprocess, "run", fake_run)
-    assert paths._run(["echo"]) == "out" and seen["timeout"] == 15 and seen["check"]
+    assert paths._run(["echo"]) == b"out" and seen["timeout"] == 15 and seen["check"] and "text" not in seen
 
 
 def test_the_inbox_the_bridges_write_to():

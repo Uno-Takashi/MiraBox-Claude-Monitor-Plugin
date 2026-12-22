@@ -91,8 +91,10 @@ claude-monitor bridge uninstall    # puts your previous status line back
 
 The installer copies two small scripts into `~/.claude/claude-monitor/` and sets Claude Code's `statusLine` to the
 bridge. If you already have a status line, it stays: the bridge saves the JSON and passes it on to your command
-through a pipe. Without a status line of your own, the bridge prints nothing (an empty status line). Use
-`--config-dir` for another Claude Code configuration folder (`CLAUDE_CONFIG_DIR`), `--inbox` for another folder.
+through a pipe. Without a status line of your own, the bridge prints nothing (an empty status line). On Windows it
+uses the shell Claude Code runs status lines in: Git Bash when installed, else Windows PowerShell (there, a status
+line command with `;`, `&&`, `||` or `|` must first go into a script file). Use `--config-dir` for another Claude Code
+configuration folder (`CLAUDE_CONFIG_DIR`), `--inbox` for another folder, `--shell` to choose the shell.
 
 **Companion mod** (the terminal, the VS Code extension, the desktop app's Code tab; also needed for the sessions key).
 In Claude Code:
@@ -133,9 +135,10 @@ The settings page also shows where the inbox is and how fresh each bridge's last
 ### What the meters mean
 
 - **5-hour / weekly**: Claude Code's `rate_limits` (status line) or `rateLimits` (mod): the share of the plan's
-  window used, 0 to 100 %, and when it resets. The newest reading from any session wins: the windows are shared by
-  every Claude surface. A window that has reset is dropped until the next reading. A reading older than 15 minutes is
-  dimmed and shows its age; the time until the reset stays correct.
+  window used, 0 to 100 %, and when it resets. The windows are shared by every Claude surface, so readings from all
+  sessions are combined: the latest window, its highest share (usage only grows within a window). A window that has
+  reset is dropped until the next reading. A share not measured again for 15 minutes is dimmed and shows its age;
+  the time until the reset stays correct.
 - **Context**: how full the context window of the most recently active session is.
 - **Today**: the estimated cost of the sessions read since local midnight (each session's latest total). For a
   subscription this is what the usage would cost at API list prices, not what you pay.
@@ -177,6 +180,8 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 | Claude Code in WSL updates nothing | The bridge must write into the Windows inbox: reinstall with `claude-monitor bridge install` from inside WSL (it finds `/mnt/c/...`), or set the mod's inbox to what `claude-monitor mod` prints. |
 | The sessions key says "NO DATA" | It needs the companion mod. |
 | Your own status line broke | `claude-monitor bridge uninstall` restores it, and every change left a `settings.json.claude-monitor-<time>.bak`. Under Windows PowerShell (no Git Bash), non-ASCII text passed on to your command may be changed by PowerShell's pipe. |
+| "has ;, &&, \|\| or \| in it" on Windows | Claude Code runs your status line in PowerShell there: put your command into a script file and make that the status line, or pass `--shell posix` if Claude Code runs Git Bash. |
+| A session that crashed still shows as working | Busy or waiting states the mod has not updated for 3 hours count as idle; files older than a day are removed. |
 | Anything else | `logs/plugin.log` in the plugin folder (counts and states only, no prompts). |
 
 ## Untested

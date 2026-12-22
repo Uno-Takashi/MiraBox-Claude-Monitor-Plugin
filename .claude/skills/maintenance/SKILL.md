@@ -143,9 +143,9 @@ Since the last review (§1), read:
 ## 7. Real-data check (ask)
 
 Only if a user is at the machine where Claude Code runs: **ask** "Run a read-only check of the real inbox
-(`claude-monitor status`)?". It reads the inbox folder only; it changes nothing and sends nothing. From WSL, the
-inbox the Windows plugin reads is the one `claude-monitor inbox` prints:
-`uv run python cli.py status --inbox "$(uv run python cli.py inbox)"`. Never run `bridge install` or
+(`claude-monitor status`)?". It reads the inbox folder only (no clean-up); it changes nothing and sends nothing.
+It reads the inbox the bridges here write to, so from WSL that is the Windows plugin's inbox (`claude-monitor inbox`
+prints it): `uv run python cli.py status`. Never run `bridge install` or
 `bridge uninstall` against the real Claude Code configuration without the user agreeing to that exact change (the
 command shows it and keeps a backup); never copy into MiraBox Stream Dock's plugins folder or restart it unless the
 user asks.

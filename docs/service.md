@@ -39,7 +39,8 @@ Layout and handling (`adapters/inbox/files.py`):
 - The plugin reads both folders every 2 seconds while one of its actions is on screen, only `*.json` files up to
   256 KiB, parses a file again only when its size or modification time changed, keeps the last reading of a file it
   cannot decode (a write under way), and deletes `*.json` and leftover `*.tmp` files older than 24 hours. Nothing
-  else in the inbox is touched. No inbox folder means "not set up".
+  else in the inbox is touched. No inbox folder means "not set up". `claude-monitor status` reads the same way but
+  deletes nothing; it reads the inbox the bridges on its system write to (in WSL the Windows plugin's).
 
 ## Formats read
 
@@ -57,7 +58,9 @@ working folder, the session name, the repository, ...): the plugin never reads t
 | `rate_limits.<kind>.used_percentage` | number | the window meters | `kind` `[a-z0-9_]{1,40}`: `five_hour`, `seven_day` (`spend_limit` behind a gateway is read but not shown) |
 | `rate_limits.<kind>.resets_at` | number, Unix seconds | time until the reset, the pace tick | |
 
-Captured at: the file's modification time.
+Times: the file's modification time is when it was written. Claude Code writes the status line again with the
+same figures (its `refreshInterval`, a permission-mode or vim toggle, `/compact`), so the plugin keeps, as the
+reading's measure time, the modification time at which its figures (windows, cost, context, model) last changed.
 
 ### Mod record (format 1)
 
@@ -65,7 +68,7 @@ Written by `companion/hooks/register.js`:
 
 ```json
 {"format": 1, "source": "mod", "session_id": "...", "environment": "wsl-Ubuntu", "surface": "vscode",
- "captured_at": 1800000005000, "model": "Opus",
+ "captured_at": 1800000006000, "measured_at": 1800000005000, "model": "Opus",
  "rate_limits": [{"kind": "five_hour", "percent": 23.5, "resets_at": 1800007200}],
  "cost_usd": 1.25, "context_percent": 12,
  "state": {"status": "waiting", "waiting_for": "permission prompt", "since": 1800000000000},
@@ -76,8 +79,9 @@ Written by `companion/hooks/register.js`:
 |---|---|---|
 | `session_id` | `$.session.id()` | records with an id outside `[A-Za-z0-9_.-]{1,100}` are not written |
 | `environment` | `WSL_DISTRO_NAME`, `OS`, `HOME` through `$.env.get` | `wsl-<distribution>`, `windows`, `darwin`, `linux` |
-| `surface` | `$.session.surface()` | not shown; for diagnosis |
-| `captured_at` | `$.clock.now()` | Unix milliseconds |
+| `surface` | the first of `$.session.surfaces()` (else `$.session.surface()`) | not shown; for diagnosis |
+| `captured_at` | `$.clock.now()` when written | Unix milliseconds |
+| `measured_at` | `$.clock.now()` at the last `session.measure` | Unix milliseconds; null before the first; the figures' time |
 | `model` | `$.session.model()` | |
 | `rate_limits[]` | `session.measure`: `rateLimits[].kind`, `.percentUsed`, `.resetsAt` (ISO 8601, converted to Unix seconds) | |
 | `cost_usd` | `session.measure`: `cost.usd` | "an estimate, not the bill" |
@@ -86,7 +90,9 @@ Written by `companion/hooks/register.js`:
 | `ended` | `session.end` | an ended session no longer counts |
 
 The mod hooks only `session.start`, `session.measure`, `session.state` and `session.end`, passes every event on
-unchanged, writes one record at a time, and never reads prompts, messages, tool calls or project files. Its inbox:
+unchanged (also when its own work fails), writes one record at a time, and never reads prompts, messages, tool calls
+or project files. A `/clear` or a resume goes on under a new session id without a new `session.start`: the mod sees
+the new id at the next event and starts a fresh record for it (the old one stays `ended`). Its inbox:
 the `inbox` option (`userConfig`), else `CLAUDE_MONITOR_INBOX`, else `inbox` in
 `<CLAUDE_CONFIG_DIR or ~/.claude>/claude-monitor/bridge.json`, else `%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`;
 without one it writes nothing.
@@ -95,8 +101,9 @@ without one it writes nothing.
 
 `bridge.sh` / `bridge.ps1` (`adapters/bridge/scripts.py`), run by Claude Code as the status line command:
 
-1. read standard input completely (raw bytes);
-2. take the session id with a pattern match (`"session_id": "<[A-Za-z0-9_.-]{1,100}>"`, else `unknown`);
+1. read standard input completely (raw bytes); empty input writes nothing;
+2. take the session id from the first `"session_id": "<[A-Za-z0-9_.-]{1,100}>"` (else `unknown`); `bridge.sh` makes
+   its files readable by the user only (`umask 077`);
 3. write `<inbox>/statusline/.<name>.<pid>.tmp`, then move it over `<name>.json` (PowerShell: `File.Replace`);
 4. print nothing, or with `--pass` / `-Pass` the same bytes, for the previous status line command after a pipe;
 5. exit 0, whatever failed (a status line must not break Claude Code's screen).
@@ -107,29 +114,43 @@ Only when the person runs `claude-monitor bridge install` or `uninstall` and con
 
 | File | Install | Uninstall |
 |---|---|---|
-| `<config>/settings.json` | backed up as `settings.json.claude-monitor-<time>.bak`, then `statusLine` = `{"type": "command", "command": <bridge> [| <previous command>], <previous padding / refreshInterval / ...>}`; every other key unchanged | backed up, then `statusLine` = the previous one, or removed if there was none; left alone if it is no longer the bridge |
+| `<config>/settings.json` | backed up as `settings.json.claude-monitor-<time>.bak`, then `statusLine` = `{"type": "command", "command": <bridge> [| <previous command>], <padding / refreshInterval / ... as they were>}`; every other key unchanged | backed up, then `statusLine` = the previous one, or removed if there was none; left alone if it is no longer the bridge |
 | `<config>/claude-monitor/bridge.sh`, `bridge.ps1` | written | deleted |
 | `<config>/claude-monitor/bridge.json` | `{"format": 1, "version", "inbox", "shell", "previous_status_line"}` | deleted (the folder too, if empty) |
 
-`<config>` is `--config-dir`, else `CLAUDE_CONFIG_DIR`, else `~/.claude`. A `settings.json` that is not a JSON object
-is never touched. The commands:
+`<config>` is `--config-dir`, else `CLAUDE_CONFIG_DIR`, else `~/.claude`; relative folders are made absolute. Safety:
 
-- POSIX: `sh '<config>/claude-monitor/bridge.sh' statusline '<inbox>' [--pass | <previous command>]`
-- Windows (default there): `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "<config>/claude-monitor/bridge.ps1" statusline "<inbox>" [-Pass | <previous command>]`.
-  It works whether Claude Code runs the status line through Git Bash or PowerShell. Paths with `"`, `` ` ``, `$` or line
-  breaks are refused.
+- A `settings.json` that is not a JSON object is never touched (a byte order mark is fine), and one that changed
+  between the plan and the answer is not overwritten (run the command again).
+- A `settings.json` that is a symbolic link stays one: the file it points at is replaced, with its permissions.
+- The command passed on is read back from the current status line command, so an edit made since installing is
+  kept, and a missing `bridge.json` loses nothing (a note says so).
+
+The commands:
+
+- POSIX shell (Linux, macOS, WSL, and Windows when Git Bash is installed, where Claude Code uses Git Bash):
+  `sh '<config>/claude-monitor/bridge.sh' statusline '<inbox>'`, chained as `... --pass | { <previous command>` and a
+  line break and `}`: the group gives every statement of the previous command the input (a plain pipe would give it
+  to the first only), and the line break keeps a trailing `# comment` from hiding the brace.
+- Windows without Git Bash (Claude Code then uses PowerShell):
+  `powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "<config>/claude-monitor/bridge.ps1" statusline "<inbox>"`,
+  chained as `... -Pass | <previous command>`. A previous command with `;`, `&&`, `||`, `|` or a line break is
+  refused (PowerShell would pass the input to its first part only): put it into a script file first. Paths with `"`,
+  `` ` ``, `$` or line breaks are refused. `--shell posix|powershell` overrides the choice.
 
 ## Errors and limits
 
 | Condition | What the plugin shows |
 |---|---|
 | no inbox folder | "SET UP" |
+| several readings of one window | the window with the latest reset time (within 2 minutes counts as one), its highest share (usage only grows within a window), and the newest measurement of that share; old figures written again never win |
 | inbox, no reading of a window (free plan, no answer yet in the session, the window reset) | `--`, "NO DATA" |
 | newest reading older than 15 minutes | the last value dimmed, its age ("25 MIN AGO"); the time to the reset stays right |
 | share at or above the threshold (default 80 %) | "NEAR LIMIT" (amber in `status`) |
 | share at 100 % | "LIMIT" with the time until the reset (red in `status`) |
 | a file being written, or not JSON | the file's last reading |
 | the inbox cannot be read | the last snapshot; logged once |
+| a busy or waiting session the mod has not written for 3 hours (a crash, `wsl --shutdown`) | counted as idle |
 
 Timing: the status line runs after each assistant message (debounced 300 ms by Claude Code); `session.measure` fires
 after each turn and when a window moves a whole point. The plugin polls every 2 seconds.

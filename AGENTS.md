@@ -121,6 +121,14 @@ domain  <-  application  <-  adapters  <-  composition roots
   each window may be missing, and a window is dropped once its `resets_at` has passed.
 - The VS Code extension and (probably) the desktop app's Code tab do not run status line commands: only the mod
   reports from there. Mods do not run in the desktop app's WSL or SSH sessions.
+- Claude Code writes old figures again (the status line's `refreshInterval`, mode toggles; the mod on a state
+  change): never decide what is current by a write time. `Reading.captured_at` is the figures' measure time (the inbox
+  keeps it while a status line's figures do not change; the mod writes `measured_at`), `written_at` the write time;
+  a window's current reading is its latest reset time's highest share.
+- After `/clear` or a resume the process goes on under a new session id and no `session.start` fires: the mod
+  rebinds on the next event's `$.session.id()`.
+- In a POSIX shell the chained status line is grouped (`| { previous` newline `}`), or a command of several
+  statements would lose its input; under PowerShell such a command is refused.
 - Claude Code in WSL cannot reach a Windows program at 127.0.0.1 in WSL's default NAT networking: the bridges write
   files into the Windows inbox through `/mnt/c`, which `claude-monitor bridge install` finds with `cmd.exe` and
   `wslpath` (`CLAUDE_MONITOR_INBOX` overrides it).

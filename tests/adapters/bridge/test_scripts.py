@@ -82,3 +82,29 @@ def test_the_powershell_bridge_saves_and_passes_the_raw_bytes(tmp_path):  # prag
         [*base, "statusline", str(tmp_path / "inbox"), "-Pass"], input=data[:-3], capture_output=True
     )
     assert again.stdout == data[:-3] and target.read_bytes() == data[:-3]  # replaced in place
+
+
+@pytest.mark.skipif(SH is None or sys.platform == "win32", reason="needs a POSIX shell")
+def test_the_shell_bridge_takes_the_first_session_id_keeps_files_private_and_skips_empty_input(tmp_path):
+    script = install(tmp_path, "bridge.sh")
+    data = b'{"session_id": "top-level", "agent": {"session_id": "inner"}}'
+    env = {k: v for k, v in os.environ.items() if k != "WSL_DISTRO_NAME"}
+    assert run_sh(script, "statusline", str(tmp_path / "inbox"), data=data, env=env).returncode == 0
+    (saved,) = (tmp_path / "inbox" / "statusline").iterdir()
+    assert saved.name.endswith("--top-level.json")
+    assert saved.stat().st_mode & 0o077 == 0 and saved.parent.stat().st_mode & 0o077 == 0  # umask 077
+    empty = run_sh(script, "statusline", str(tmp_path / "empty"), "--pass", data=b"")
+    assert empty.returncode == 0 and empty.stdout == b"" and not (tmp_path / "empty").exists()
+
+
+@pytest.mark.skipif(SH is None or sys.platform == "win32", reason="needs a POSIX shell")
+def test_the_shell_bridge_calls_git_bash_windows(tmp_path):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    (fake / "uname").write_text("#!/bin/sh\necho MINGW64_NT-10.0-26300\n", encoding="utf-8")
+    (fake / "uname").chmod(0o755)
+    script = install(tmp_path, "bridge.sh")
+    env = {k: v for k, v in os.environ.items() if k != "WSL_DISTRO_NAME"}
+    env["PATH"] = f"{fake}{os.pathsep}{env['PATH']}"
+    run_sh(script, "statusline", str(tmp_path / "inbox"), data=b'{"session_id": "g-1"}', env=env)
+    assert [f.name for f in (tmp_path / "inbox" / "statusline").iterdir()] == ["windows--g-1.json"]

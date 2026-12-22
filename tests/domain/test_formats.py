@@ -12,7 +12,8 @@ from tests.factories import NOW, mod_json, status_line_json
 def test_a_status_line_input_gives_its_windows_cost_context_and_model():
     r = formats.parse_status_line(status_line_json(), "wsl-Ubuntu--abc-123", NOW)
     assert r.source == STATUS_LINE and r.session_id == "abc-123" and r.environment == "wsl-Ubuntu"
-    assert r.captured_at == NOW and r.model == "Opus" and r.cost_usd == 1.25 and r.context_percent == 23.5
+    assert r.captured_at == NOW == r.updated_at and r.model == "Opus" and r.cost_usd == 1.25
+    assert r.context_percent == 23.5
     assert [(w.kind, w.percent, w.resets_at) for w in r.windows] == [
         (FIVE_HOUR, 42.0, NOW + 9000),
         (SEVEN_DAY, 63.0, NOW + 3 * 86400),
@@ -77,6 +78,11 @@ def test_a_mod_record():
     assert r.state.status == "waiting" and r.state.since == NOW - 30 and r.state.waiting_for is None
 
 
+def test_a_mod_records_figures_are_as_old_as_their_measurement():
+    r = formats.parse_mod(mod_json(measured_at=(NOW - 600) * 1000), NOW - 99)
+    assert r.captured_at == NOW - 600 and r.updated_at == NOW and r.written_at == NOW
+
+
 def test_a_mod_record_with_missing_or_odd_parts():
     data = mod_json(
         environment="no spaces allowed",
@@ -86,7 +92,7 @@ def test_a_mod_record_with_missing_or_odd_parts():
         ended=True,
     )
     r = formats.parse_mod(data, NOW - 7)
-    assert r.environment == "unknown" and r.captured_at == NOW - 7 and r.windows == ()
+    assert r.environment == "unknown" and r.captured_at == NOW - 7 == r.updated_at and r.windows == ()
     assert r.state is None and r.ended
     waiting = formats.parse_mod(mod_json(state={"status": "waiting", "waiting_for": "permission prompt"}), NOW)
     assert waiting.state.since is None and waiting.state.waiting_for == "permission prompt"

@@ -27,14 +27,36 @@ def test_reading_finds_its_windows():
     assert r.window(FIVE_HOUR).percent == 42 and r.window("nope") is None
 
 
-def test_the_newest_reading_of_each_window_wins_and_reset_windows_go():
+def test_the_current_reading_of_each_window_and_reset_windows_go():
     old = reading("a", at=NOW - 100, windows=(window(FIVE_HOUR, 10),))
     new = reading("b", MOD, at=NOW - 10, windows=(window(FIVE_HOUR, 30), window(SEVEN_DAY, 5, left=-1)))
-    older_again = reading("c", at=NOW - 200, windows=(window(FIVE_HOUR, 99),))
-    best = usage.latest_windows([old, new, older_again], NOW)
+    best = usage.latest_windows([old, new], NOW)
     assert set(best) == {FIVE_HOUR}  # the weekly one has reset
     assert best[FIVE_HOUR].window.percent == 30 and best[FIVE_HOUR].source == MOD
     assert not best[FIVE_HOUR].stale(NOW) and best[FIVE_HOUR].stale(NOW + usage.STALE_AFTER + 11)
+
+
+def test_usage_only_grows_within_a_window_so_old_figures_written_again_never_win():
+    active = reading("active", at=NOW - 600, windows=(window(FIVE_HOUR, 47),))  # measured 10 minutes ago
+    idle = reading("idle", at=NOW - 3600, windows=(window(FIVE_HOUR, 30),), updated_at=NOW - 1)  # rewritten just now
+    best = usage.latest_windows([idle, active], NOW)[FIVE_HOUR]
+    assert best.window.percent == 47 and best.captured_at == NOW - 600
+    again = reading("other", at=NOW - 60, windows=(window(FIVE_HOUR, 47, left=9030),))  # same share, newer, 30 s off
+    assert usage.latest_windows([active, again], NOW)[FIVE_HOUR].captured_at == NOW - 60
+
+
+def test_a_later_window_wins_even_with_a_lower_share():
+    before = reading("a", at=NOW - 30, windows=(window(FIVE_HOUR, 95, left=60),))
+    after = reading("b", at=NOW - 300, windows=(window(FIVE_HOUR, 3, left=5 * 3600),))
+    assert usage.latest_windows([before, after], NOW)[FIVE_HOUR].window.percent == 3
+
+
+def test_windows_without_a_reset_time_go_by_their_measure_time():
+    a = reading("a", at=NOW - 30, windows=(window(FIVE_HOUR, 5, left=None),))
+    b = reading("b", at=NOW - 300, windows=(window(FIVE_HOUR, 50, left=None),))
+    assert usage.latest_windows([a, b], NOW)[FIVE_HOUR].window.percent == 5
+    timed = reading("c", at=NOW - 900, windows=(window(FIVE_HOUR, 20),))
+    assert usage.latest_windows([a, b, timed], NOW)[FIVE_HOUR].window.percent == 20  # a reset time beats none
 
 
 def test_latest_by_session_and_context():
@@ -57,6 +79,7 @@ def test_today_sums_each_sessions_latest_cost_since_midnight():
         reading("b", MOD, at=NOW - 50, cost_usd=0.5),
         reading("c", at=NOW - 10, cost_usd=None),  # counted, no cost
         reading("d", at=start - 1, cost_usd=9.0),  # yesterday
+        reading("e", at=start - 600, cost_usd=7.0, updated_at=NOW),  # yesterday's figures, written again today
     ]
     t = usage.today(rs, start)
     assert t.cost_usd == pytest.approx(3.0) and t.sessions == 3
@@ -78,6 +101,22 @@ def test_sessions_counts_the_mods_newest_state_per_session():
     s = usage.sessions(rs)
     assert (s.busy, s.waiting, s.idle, s.total) == (1, 2, 1, 4)
     assert s.waiting_since == NOW - 6
+
+
+def test_a_busy_or_waiting_state_not_written_for_hours_counts_as_idle():
+    crashed = mod_reading("a", "busy", at=NOW - usage.STATE_EXPIRES - 60)
+    away = mod_reading("b", "waiting", at=NOW - usage.STATE_EXPIRES - 60)
+    fresh = mod_reading("c", "waiting", at=NOW - 60)
+    s = usage.sessions([crashed, away, fresh], NOW)
+    assert (s.busy, s.waiting, s.idle) == (0, 1, 2) and s.waiting_since == fresh.state.since
+    assert usage.sessions([crashed]).busy == 1  # without the time, nothing expires
+
+
+def test_the_write_time_decides_a_sessions_latest_state():
+    measured = mod_reading("a", "busy", at=NOW - 300, updated_at=NOW - 300)
+    later = mod_reading("a", "waiting", at=NOW - 300, updated_at=NOW - 5)  # same figures, a newer state
+    assert usage.sessions([later, measured]).waiting == 1
+    assert later.written_at == NOW - 5 and reading("x").written_at == reading("x").captured_at
 
 
 def test_sessions_ignores_an_unknown_status():

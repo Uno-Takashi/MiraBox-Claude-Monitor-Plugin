@@ -1,6 +1,11 @@
 """The bridge installer (adapters.bridge.installer), always on temporary Claude Code configuration folders."""
 
 import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -8,6 +13,7 @@ from claude_monitor.adapters.bridge import installer
 from claude_monitor.adapters.bridge.installer import POSIX, POWERSHELL, BridgeError
 
 STAMP = "20261222-120000"
+BASH = shutil.which("bash") if sys.platform != "win32" else None
 
 
 def settings_file(config, data):
@@ -23,16 +29,43 @@ def test_commands_for_each_shell(tmp_path):
     posix = installer.status_line_command(tmp_path / "it's", "/mnt/c/In box", POSIX)
     assert posix == f"sh '{(tmp_path / 'it').as_posix()}'\\''s/claude-monitor/bridge.sh' statusline '/mnt/c/In box'"
     chained = installer.status_line_command(tmp_path, "/x", POSIX, "~/.claude/mine.sh")
-    assert chained.endswith(" statusline '/x' --pass | ~/.claude/mine.sh")
+    assert chained.endswith(" statusline '/x' --pass | { ~/.claude/mine.sh\n}")
     ps = installer.status_line_command(tmp_path, "C:/Users/me/AppData/Local/In", POWERSHELL, "bash mine.sh")
     assert ps.startswith('powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "')
     assert ps.endswith('bridge.ps1" statusline "C:/Users/me/AppData/Local/In" -Pass | bash mine.sh')
-    with pytest.raises(BridgeError):
-        installer.status_line_command(tmp_path, 'C:/a"b', POWERSHELL)
-    with pytest.raises(BridgeError):
-        installer.status_line_command(tmp_path, "C:/$x", POWERSHELL)
+    for bad in ('C:/a"b', "C:/$x"):
+        with pytest.raises(BridgeError):
+            installer.status_line_command(tmp_path, bad, POWERSHELL)
     with pytest.raises(BridgeError):
         installer.status_line_command(tmp_path, "/x", "fish")
+
+
+@pytest.mark.parametrize("previous", ["a; b", "a && b", "a || b", "a | b", "a\nb"])
+def test_powershell_refuses_to_chain_a_command_of_several_statements(tmp_path, previous):
+    with pytest.raises(BridgeError, match="script file"):
+        installer.status_line_command(tmp_path, "C:/in", POWERSHELL, previous)
+
+
+def test_the_chained_command_is_read_back():
+    posix = installer.status_line_command(Path("/c"), "/x", POSIX, "input=$(cat); echo $input # note")
+    assert installer.chained_command(posix) == "input=$(cat); echo $input # note"
+    ps = installer.status_line_command(Path("C:/c"), "C:/x", POWERSHELL, "node line.js")
+    assert installer.chained_command(ps) == "node line.js"
+    assert installer.chained_command("sh bridge.sh statusline '/x'") is None
+    assert installer.chained_command("sh x --pass |   ") is None
+    assert installer.chained_command("sh x --pass | mine.sh") == "mine.sh"  # an older or a hand-written form
+
+
+@pytest.mark.skipif(BASH is None, reason="needs bash")
+def test_a_chained_command_of_several_statements_gets_the_input(tmp_path):
+    """What a plain pipe gets wrong: an assignment in the first statement runs in the pipe's subshell."""
+    previous = 'input=$(cat); printf "M:%s" "$(printf %s "$input" | wc -c | tr -d " ")" # a comment'
+    command = installer.status_line_command(tmp_path, str(tmp_path / "inbox"), POSIX, previous)
+    (tmp_path / "claude-monitor").mkdir()
+    (tmp_path / "claude-monitor" / "bridge.sh").write_text(installer.SCRIPTS["bridge.sh"], encoding="utf-8")
+    data = b'{"session_id": "s-1", "x": 1}'
+    done = subprocess.run([BASH, "-c", command], input=data, capture_output=True, timeout=30)
+    assert done.stdout.decode() == f"M:{len(data)}"
 
 
 def test_install_into_an_empty_folder(tmp_path):
@@ -40,7 +73,7 @@ def test_install_into_an_empty_folder(tmp_path):
     plan = installer.plan_install(config, "/inbox", POSIX, STAMP)
     assert plan.backup is None and plan.previous is None and plan.warnings == []
     text = "\n".join(plan.describe())
-    assert "settings.json is new" in text and "/inbox" in text
+    assert "settings.json is new" in text and "/inbox" in text and "Shell: posix" in text
     assert not config.exists()  # nothing written before apply
     plan.apply()
     settings = read_settings(config)
@@ -66,17 +99,44 @@ def test_install_keeps_the_settings_and_chains_the_status_line(tmp_path):
     settings = read_settings(config)
     assert settings["model"] == "x" and settings["hooks"] == {"PreToolUse": []}
     line = settings["statusLine"]
-    assert (
-        line["command"].endswith("--pass | ~/.claude/mine.sh") and line["padding"] == 2 and line["refreshInterval"] == 5
-    )
+    assert line["command"].endswith("--pass | { ~/.claude/mine.sh\n}")
+    assert line["padding"] == 2 and line["refreshInterval"] == 5
     assert json.loads(plan.backup.read_text(encoding="utf-8"))["statusLine"] == mine
     assert installer.inspect(config).chained == "~/.claude/mine.sh"
 
-    again = installer.plan_install(config, "/new-inbox", POWERSHELL, STAMP + "b")  # reinstall: chain stays
+
+def test_reinstall_keeps_the_chain_and_the_fields_as_they_are_now(tmp_path):
+    config = tmp_path / ".claude"
+    settings_file(config, {"statusLine": {"type": "command", "command": "mine.sh", "padding": 2}})
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    settings = read_settings(config)
+    settings["statusLine"]["refreshInterval"] = 10  # the person tunes the bridge's status line afterwards
+    settings_file(config, settings)
+    again = installer.plan_install(config, "/new-inbox", POWERSHELL, STAMP + "b")
+    assert again.warnings == []
     again.apply()
     line = read_settings(config)["statusLine"]
-    assert line["command"].count("mine.sh") == 1 and "-Pass | ~/.claude/mine.sh" in line["command"]
+    assert line["command"].count("mine.sh") == 1 and line["command"].endswith("-Pass | mine.sh")
+    assert line["padding"] == 2 and line["refreshInterval"] == 10
     assert installer.inspect(config).inbox == "/new-inbox"
+    installer.plan_uninstall(config, STAMP + "u").apply()
+    assert read_settings(config)["statusLine"] == {"type": "command", "command": "mine.sh", "padding": 2}
+
+
+def test_an_edited_chain_and_a_lost_state_file_lose_nothing(tmp_path):
+    config = tmp_path / ".claude"
+    settings_file(config, {"statusLine": {"type": "command", "command": "mine.sh", "padding": 1}})
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    settings = read_settings(config)
+    settings["statusLine"]["command"] = settings["statusLine"]["command"].replace("mine.sh", "mine-v2.sh")
+    settings_file(config, settings)
+    plan = installer.plan_install(config, "/inbox", POSIX, STAMP + "b")
+    assert plan.previous == {"type": "command", "command": "mine-v2.sh", "padding": 1}
+    assert any("edited" in w for w in plan.warnings)
+    (config / "claude-monitor" / "bridge.json").unlink()
+    gone = installer.plan_uninstall(config, STAMP + "u")
+    assert any("missing or broken" in w for w in gone.warnings)
+    assert gone.settings["statusLine"] == {"type": "command", "command": "mine-v2.sh"}
 
 
 def test_uninstall_restores_the_previous_status_line(tmp_path):
@@ -115,17 +175,17 @@ def test_uninstall_leaves_a_status_line_changed_since(tmp_path):
     assert (config / "claude-monitor" / "extra.txt").exists()  # someone else's file: the folder stays
 
 
+def test_nothing_to_uninstall(tmp_path):
+    plan = installer.plan_uninstall(tmp_path / ".claude", STAMP)
+    assert not plan.changes_anything and plan.describe() == []
+
+
 def test_restoring_settings_without_a_backup(tmp_path):
     config = tmp_path / ".claude"
     config.mkdir()
     plan = installer.UninstallPlan(config, {"a": 1}, None, [])
     plan.apply()
     assert read_settings(config) == {"a": 1}
-
-
-def test_nothing_to_uninstall(tmp_path):
-    plan = installer.plan_uninstall(tmp_path / ".claude", STAMP)
-    assert not plan.changes_anything and plan.describe() == []
 
 
 def test_a_broken_settings_file_is_never_touched(tmp_path):
@@ -137,6 +197,47 @@ def test_a_broken_settings_file_is_never_touched(tmp_path):
     with pytest.raises(BridgeError, match="JSON object"):
         installer.plan_uninstall(config, STAMP)
     assert (config / "settings.json").read_text(encoding="utf-8") == "[1, 2]"
+    (config / "settings.json").write_bytes(b"\xff\xfe{")
+    with pytest.raises(BridgeError, match="cannot read"):
+        installer.load_settings(config / "settings.json")
+
+
+def test_a_byte_order_mark_is_accepted(tmp_path):
+    config = tmp_path / ".claude"
+    config.mkdir()
+    (config / "settings.json").write_text('{"theme": "dark"}', encoding="utf-8-sig")
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    assert read_settings(config)["theme"] == "dark"
+
+
+def test_a_settings_file_changed_after_the_plan_is_not_overwritten(tmp_path):
+    config = tmp_path / ".claude"
+    settings_file(config, {"theme": "dark"})
+    plan = installer.plan_install(config, "/inbox", POSIX, STAMP)
+    settings_file(config, {"theme": "dark", "permissions": {"allow": ["Bash(ls)"]}})  # Claude Code wrote meanwhile
+    with pytest.raises(BridgeError, match="changed since the plan"):
+        plan.apply()
+    assert not (config / "claude-monitor").exists() and "statusLine" not in read_settings(config)
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    removal = installer.plan_uninstall(config, STAMP + "u")
+    settings_file(config, {**read_settings(config), "x": 1})
+    with pytest.raises(BridgeError):
+        removal.apply()
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="symbolic links need privileges on Windows")
+def test_a_symlinked_settings_file_stays_a_link_with_its_mode(tmp_path):
+    config = tmp_path / ".claude"
+    config.mkdir()
+    dotfiles = tmp_path / "dotfiles" / "settings.json"
+    dotfiles.parent.mkdir()
+    dotfiles.write_text('{"theme": "dark"}', encoding="utf-8")
+    os.chmod(dotfiles, 0o640)
+    (config / "settings.json").symlink_to(dotfiles)
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    assert (config / "settings.json").is_symlink()
+    assert "statusLine" in json.loads(dotfiles.read_text(encoding="utf-8"))
+    assert dotfiles.stat().st_mode & 0o777 == 0o640
 
 
 def test_warnings(tmp_path):

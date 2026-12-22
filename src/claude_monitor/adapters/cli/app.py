@@ -30,7 +30,7 @@ from ...application import snapshot
 from ...application.snapshot import Snapshot
 from ...domain import meters, text
 from ...domain.readings import FIVE_HOUR, SEVEN_DAY
-from ...sources import SIMULATOR_VARIABLE, SimulatorSetting, default_inbox
+from ...sources import SIMULATOR_VARIABLE, SimulatorSetting, default_inbox, scenario_from
 from ..bridge import installer
 from ..inbox.files import FileInbox
 from ..simulator.scenarios import SCENARIOS
@@ -116,8 +116,21 @@ def _confirm(answer: Callable[[str], str], out: TextIO, assume_yes: bool, intera
         return False
 
 
+def _full(path: str) -> Path:
+    """A folder given on the command line, absolute: it ends up in a status line command run in other folders."""
+    return Path(path).expanduser().resolve()
+
+
 def _inbox_for_bridges(args: argparse.Namespace) -> Path:
-    return Path(args.inbox) if getattr(args, "inbox", None) else paths.bridge_inbox()
+    """The inbox given, else the one the bridges here write to (in WSL: the Windows plugin's)."""
+    return _full(args.inbox) if getattr(args, "inbox", None) else paths.bridge_inbox()
+
+
+def default_shell(platform: str | None = None, git_bash=paths.git_bash) -> str:
+    """Where Claude Code runs status line commands: a POSIX shell (on Windows Git Bash, when installed), else
+    PowerShell."""
+    platform = sys.platform if platform is None else platform
+    return installer.POWERSHELL if platform == "win32" and not git_bash() else installer.POSIX
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -145,7 +158,11 @@ def build_parser() -> argparse.ArgumentParser:
             p.add_argument("--yes", action="store_true", help="do not ask")
         if name == "install":
             p.add_argument("--inbox", help="the folder to write to (default: this system's plugin inbox)")
-            p.add_argument("--shell", choices=installer.SHELLS, help="posix (sh) or powershell (Windows default)")
+            p.add_argument(
+                "--shell",
+                choices=installer.SHELLS,
+                help="posix (sh; on Windows when Git Bash is installed) or powershell (Windows without Git Bash)",
+            )
     sub.add_parser("mod", help="how to install the companion Claude Code mod")
     return parser
 
@@ -187,7 +204,10 @@ def _status(args: argparse.Namespace, out: TextIO) -> int:
     env = dict(os.environ)
     if args.simulator:
         env[SIMULATOR_VARIABLE] = args.simulator
-    inbox = FileInbox(Path(args.inbox)) if args.inbox and not args.simulator else default_inbox(clock, env)
+    if args.simulator or scenario_from(env):
+        inbox = default_inbox(clock, env)
+    else:  # what the plugin reads; in WSL the Windows plugin's inbox. Reading only: nothing is cleaned up here
+        inbox = FileInbox(_inbox_for_bridges(args), clean_up=False)
     snap = snapshot.read(inbox, clock)
     if args.json:
         print(json.dumps(as_json(snap), indent=2), file=out)
@@ -213,7 +233,7 @@ def _mod(out: TextIO) -> int:
 
 
 def _bridge(args: argparse.Namespace, out: TextIO, answer: Callable[[str], str], interactive: bool) -> int:
-    config = Path(args.config_dir) if args.config_dir else paths.claude_config_dir()
+    config = _full(args.config_dir) if args.config_dir else paths.claude_config_dir()
     if args.action == "show":
         st = installer.inspect(config)
         print(f"Claude Code settings: {config / 'settings.json'}", file=out)
@@ -225,7 +245,7 @@ def _bridge(args: argparse.Namespace, out: TextIO, answer: Callable[[str], str],
             print(f"Current status line: {st.command}", file=out)
         return 0
     if args.action == "install":
-        shell = args.shell or (installer.POWERSHELL if sys.platform == "win32" else installer.POSIX)
+        shell = args.shell or default_shell()
         plan = installer.plan_install(config, _inbox_for_bridges(args).as_posix(), shell, _stamp())
     else:
         plan = installer.plan_uninstall(config, _stamp())

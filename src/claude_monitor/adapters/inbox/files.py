@@ -5,8 +5,10 @@
 
 Only these two folders are read, only `*.json` files up to 256 KiB, and only the fields `domain.formats` lists. A
 file that cannot be decoded (a write under way) keeps its previous reading until the next poll. Files are parsed
-again only when their size or modification time changed. The inbox is the plugin's own folder: files older than a
-day, and leftover temporary files of the bridges, are deleted there.
+again only when their size or modification time changed. Claude Code rewrites the status line with the same figures
+(its `refreshInterval`, a mode change): a status line reading keeps the time its figures last changed as
+`captured_at`, so old figures never look new. The inbox is the plugin's own folder: with `clean_up` (the plugin),
+files older than a day and leftover temporary files of the bridges are deleted there; the command line only reads.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import json
 import os
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from ...application.ports import InboxContents
@@ -30,10 +33,16 @@ _PARSERS: dict[str, Callable[[object, str, float], Reading | None]] = {
 }
 
 
+def _figures(r: Reading) -> tuple:
+    """What a reading says, without when: equal figures mean nothing new was measured."""
+    return (r.session_id, r.windows, r.cost_usd, r.context_percent, r.model)
+
+
 class FileInbox:
-    def __init__(self, root: Path, now: Callable[[], float] = time.time):
+    def __init__(self, root: Path, now: Callable[[], float] = time.time, clean_up: bool = True):
         self.root = Path(root)
         self._now = now
+        self._clean_up = clean_up
         self._cache: dict[str, tuple[tuple[int, int], Reading | None]] = {}
 
     def read(self) -> InboxContents:
@@ -69,7 +78,7 @@ class FileInbox:
         except OSError:
             return None
         if now - stat.st_mtime > KEEP_FOR:
-            if name.endswith((".json", ".tmp")):
+            if self._clean_up and name.endswith((".json", ".tmp")):
                 self._remove(entry.path)
             return None
         if not name.endswith(".json") or name.startswith(".") or stat.st_size > MAX_BYTES:
@@ -84,6 +93,14 @@ class FileInbox:
         except (OSError, ValueError):  # being written, or not JSON: keep what it said before
             return cached[1] if cached is not None else None
         reading = parse(data, name[: -len(".json")], stat.st_mtime)
+        before = cached[1] if cached is not None else None
+        if (
+            source == STATUS_LINE
+            and reading is not None
+            and before is not None
+            and _figures(before) == _figures(reading)
+        ):
+            reading = replace(reading, captured_at=before.captured_at)  # rewritten, not measured again
         self._cache[entry.path] = (key, reading)
         return reading
 

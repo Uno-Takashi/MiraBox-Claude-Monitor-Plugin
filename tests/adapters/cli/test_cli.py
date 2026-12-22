@@ -105,11 +105,37 @@ def test_bridge_show_names_a_status_line_of_someone_else(tmp_path):
 
 
 def test_bridge_install_with_an_inbox_and_the_default_shell(tmp_path, monkeypatch):
-    monkeypatch.setattr(app.sys, "platform", "win32")
+    monkeypatch.setattr(app, "default_shell", lambda: "powershell")
     code, out, _ = run("bridge", "install", "--inbox", str(tmp_path / "elsewhere"), "--yes")
     assert code == 0
     command = json.loads((tmp_path / "claude-config" / "settings.json").read_text(encoding="utf-8"))["statusLine"]
     assert command["command"].startswith("powershell.exe")
+
+
+def test_the_default_shell():
+    assert app.default_shell("linux") == app.default_shell("darwin") == "posix"
+    assert app.default_shell("win32", git_bash=lambda: "C:/Program Files/Git/bin/bash.exe") == "posix"
+    assert app.default_shell("win32", git_bash=lambda: None) == "powershell"
+    assert app.default_shell() in ("posix", "powershell")
+
+
+def test_relative_folders_become_absolute(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    code, _, _ = run(
+        "bridge", "install", "--config-dir", "rel-config", "--inbox", "rel-inbox", "--shell", "posix", "--yes"
+    )
+    assert code == 0
+    line = json.loads((tmp_path / "rel-config" / "settings.json").read_text(encoding="utf-8"))["statusLine"]
+    assert f"'{(tmp_path / 'rel-inbox').as_posix()}'" in line["command"]
+
+
+def test_status_reads_the_inbox_the_bridges_write_to(tmp_path, monkeypatch):
+    elsewhere = tmp_path / "windows-inbox"
+    (elsewhere / "statusline").mkdir(parents=True)
+    (elsewhere / "statusline" / "linux--abc.json").write_text(json.dumps(status_line_json("abc")), encoding="utf-8")
+    monkeypatch.setattr(app.paths, "bridge_inbox", lambda: elsewhere)  # what WSL finds through /mnt/c
+    code, out, _ = run("status")
+    assert code == 0 and "CONTEXT  23% (Opus)" in out
 
 
 def test_an_answer_that_ends_input_is_a_no():

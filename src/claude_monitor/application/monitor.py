@@ -86,14 +86,13 @@ class UsageMonitor:
                 with self._lock:
                     acknowledged = self._acknowledged_at
                 fresh = snapshot.read(self.inbox, self.clock, acknowledged)
+                self._last_logged = None
+                self._set(fresh)  # before the next read may start, so an older snapshot never follows a newer one
             except Exception as e:  # a broken inbox must not stop the polling: keep the last snapshot
                 self._log_once(f"cannot read the inbox: {e!r}")
-                return
             finally:
                 with self._lock:
                     self._busy = False
-            self._last_logged = None
-            self._set(fresh)
 
         self._run(job)
 

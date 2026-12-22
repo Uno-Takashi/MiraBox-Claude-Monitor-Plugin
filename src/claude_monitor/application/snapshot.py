@@ -20,7 +20,7 @@ class Snapshot:
     context: Reading | None = None  # the session used last
     today: usage.Today = usage.Today(None, 0)
     sessions: usage.Sessions = usage.Sessions()
-    last_seen: dict[str, float] = field(default_factory=dict)  # newest reading per source
+    last_seen: dict[str, float] = field(default_factory=dict)  # when each source last wrote
     acknowledged_at: float | None = None  # the last press of a sessions key
 
     @property
@@ -40,7 +40,7 @@ def build(contents: InboxContents, now: float, day_start: float, acknowledged_at
     readings = contents.readings
     last_seen: dict[str, float] = {}
     for r in readings:
-        last_seen[r.source] = max(last_seen.get(r.source, 0.0), r.captured_at)
+        last_seen[r.source] = max(last_seen.get(r.source, 0.0), r.written_at)
     return Snapshot(
         now=now,
         configured=contents.configured,
@@ -48,7 +48,7 @@ def build(contents: InboxContents, now: float, day_start: float, acknowledged_at
         windows=usage.latest_windows(readings, now),
         context=usage.latest_context(readings),
         today=usage.today(readings, day_start),
-        sessions=usage.sessions(readings),
+        sessions=usage.sessions(readings, now),
         last_seen={k: last_seen[k] for k in (STATUS_LINE, MOD) if k in last_seen},
         acknowledged_at=acknowledged_at,
     )

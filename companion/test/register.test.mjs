@@ -80,11 +80,14 @@ test("a session's start, measurements, state and end are written to <inbox>/mod/
     assert.equal(record.cost_usd, 1.25)
     assert.equal(record.context_percent, 12)
     assert.equal(record.captured_at, 1_800_000_005_000)
+    assert.equal(record.measured_at, 1_800_000_005_000)
 
     clock.t += 1000
     await fire($, "session.state", { status: "waiting", waitingFor: "permission prompt" })
     record = JSON.parse(await readFile(file, "utf8"))
     assert.deepEqual(record.state, { status: "waiting", waiting_for: "permission prompt", since: 1_800_000_006_000 })
+    assert.equal(record.measured_at, 1_800_000_005_000) // a state change rewrites the figures, not their time
+    assert.equal(record.captured_at, 1_800_000_006_000)
     clock.t += 1000
     await fire($, "session.state", { status: "waiting", waitingFor: "input needed" }) // same status: same start
     record = JSON.parse(await readFile(file, "utf8"))
@@ -95,11 +98,18 @@ test("a session's start, measurements, state and end are written to <inbox>/mod/
     assert.equal(record.ended, true)
     assert.equal(record.cost_usd, 1.25) // the last figures stay
 
+    // /clear: the process goes on under a new id, and no session.start fires for it
     const next = fake({ id: "sess-2" })
-    await fire(next.$, "session.start", {}) // a new session after /clear gets its own file
+    next.clock.t = clock.t + 1000
+    await fire(next.$, "session.state", { status: "busy" })
     const second = JSON.parse(await readFile(join(inbox, "mod", "sess-2.json"), "utf8"))
     assert.equal(second.ended, false)
     assert.deepEqual(second.rate_limits, [])
+    assert.equal(second.cost_usd, null) // not the previous session's figures
+    assert.equal(second.measured_at, null)
+    assert.equal(second.state.status, "busy")
+    const first = JSON.parse(await readFile(file, "utf8"))
+    assert.equal(first.ended, true) // the old session's record stays ended
   } finally {
     await rm(inbox, { recursive: true, force: true })
   }
@@ -124,6 +134,7 @@ test("the record never carries anything but the listed fields", async () => {
     "ended",
     "environment",
     "format",
+    "measured_at",
     "model",
     "rate_limits",
     "session_id",
@@ -132,6 +143,7 @@ test("the record never carries anything but the listed fields", async () => {
     "surface",
   ])
   assert.ok(!JSON.stringify(record).includes("secret"))
+  assert.equal(record.measured_at, null) // no measurement time given
   assert.equal(record.surface, null)
   assert.equal(record.state, null)
   assert.deepEqual(buildRecord({ sessionId: "y", measure: null }).rate_limits, [])
@@ -171,6 +183,37 @@ test("without an inbox or a usable session id nothing is written, and a failing 
       passed: { status: "busy" },
     })
     await assert.rejects(readFile(join(inbox, "mod", "..", "etc.json")))
+  } finally {
+    await rm(inbox, { recursive: true, force: true })
+  }
+})
+
+test("a failing Claude Code call never keeps the event from going on", async () => {
+  const inbox = await temp()
+  try {
+    const { $ } = fake()
+    $.session.model = async () => {
+      throw new Error("not now")
+    }
+    const { fire } = load({ inbox })
+    assert.deepEqual(await fire($, "session.measure", MEASURE), { passed: MEASURE })
+    assert.deepEqual(await fire($, "session.start", {}), { passed: {} })
+  } finally {
+    await rm(inbox, { recursive: true, force: true })
+  }
+})
+
+test("the surface comes from surfaces() where there is one, else surface()", async () => {
+  const inbox = await temp()
+  try {
+    const modern = fake({ id: "s-new" })
+    modern.$.session.surfaces = async () => ["vscode", "mobile"]
+    await load({ inbox }).fire(modern.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-new.json"), "utf8")).surface, "vscode")
+    const bare = fake({ id: "s-bare" })
+    delete bare.$.session.surface
+    await load({ inbox }).fire(bare.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-bare.json"), "utf8")).surface, null)
   } finally {
     await rm(inbox, { recursive: true, force: true })
   }

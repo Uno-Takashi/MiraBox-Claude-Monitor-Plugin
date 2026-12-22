@@ -4,9 +4,11 @@
 // It writes one small JSON record per session to <inbox>/mod/<session id>.json, where the Stream Dock plugin
 // reads it (format 1, described in docs/service.md of the repository):
 //   - the plan's rate-limit windows, the session's cost and context, from the `session.measure` event (the same
-//     figures as Claude Code's status line and $.session.usage());
+//     figures as Claude Code's status line and $.session.usage()), with the time they were measured;
 //   - what the session is doing (busy, waiting for you, idle), from the `session.state` event;
 //   - that the session ended, from `session.end`.
+// A /clear or a resume goes on under a new session id without a new `session.start`: the mod notices the new id at
+// the next event and starts a fresh record for it. Every hook passes its event on, whatever happens here.
 // It never reads prompts, messages, tool calls or project files, and it makes no network request. The inbox comes
 // from the plugin's `inbox` option, else CLAUDE_MONITOR_INBOX, else the bridge.json that `claude-monitor bridge
 // install` wrote into the Claude Code configuration folder, else %LOCALAPPDATA% on Windows; without one it does
@@ -37,7 +39,7 @@ function finite(value) {
 }
 
 /** The record the plugin reads (format 1). `measure` is a `session.measure` event or $.session.usage()'s answer. */
-export function buildRecord({ sessionId, environment, surface, model, measure, state, since, ended, now }) {
+export function buildRecord({ sessionId, environment, surface, model, measure, measuredAt, state, since, ended, now }) {
   const windows = Array.isArray(measure?.rateLimits) ? measure.rateLimits : []
   return {
     format: FORMAT,
@@ -46,6 +48,7 @@ export function buildRecord({ sessionId, environment, surface, model, measure, s
     environment,
     surface: typeof surface === "string" ? surface : null,
     captured_at: now,
+    measured_at: measure && finite(measuredAt) !== null ? measuredAt : null,
     model: typeof model === "string" ? model : null,
     rate_limits: windows
       .filter((w) => w && typeof w.kind === "string" && KIND.test(w.kind) && finite(w.percentUsed) !== null)
@@ -88,34 +91,44 @@ async function environment($) {
   })
 }
 
+async function surfaceOf($) {
+  if (typeof $.session.surfaces === "function") {
+    const all = await $.session.surfaces()
+    return Array.isArray(all) && typeof all[0] === "string" ? all[0] : null
+  }
+  return typeof $.session.surface === "function" ? $.session.surface() : null
+}
+
 export function register(on, options = {}) {
-  const s = { id: null, inbox: undefined, environment: null, surface: null, model: null, measure: null }
-  s.state = { status: "idle" }
-  s.since = null
-  s.ended = false
+  const s = { id: null, inbox: undefined, environment: null, surface: null, model: null }
+  Object.assign(s, { measure: null, measuredAt: null, state: { status: "idle" }, since: null, ended: false })
   let queue = Promise.resolve()
 
-  async function prepare($) {
+  // The session this process works for now; a new id (after /clear or a resume) starts a fresh record.
+  async function bind($) {
+    const id = await $.session.id()
+    const valid = typeof id === "string" && ID.test(id) ? id : null
+    if (valid !== s.id) {
+      Object.assign(s, { id: valid, measure: null, measuredAt: null, ended: false, state: { status: "idle" } })
+      s.since = await $.clock.now()
+      s.surface = await surfaceOf($)
+    }
     if (s.inbox === undefined) {
       s.inbox = await resolveInbox($, options)
       s.environment = await environment($)
-    }
-    if (s.id === null) {
-      const id = await $.session.id()
-      s.id = typeof id === "string" && ID.test(id) ? id : null
-      s.surface = await $.session.surface()
     }
     return s.inbox && s.id
   }
 
   async function writeNow($) {
-    if (!(await prepare($))) return
+    if (!s.inbox || !s.id) return
     const record = buildRecord({
       sessionId: s.id,
       environment: s.environment,
       surface: s.surface,
       model: s.model,
       measure: s.measure,
+      measuredAt: s.measuredAt,
       state: s.state,
       since: s.since,
       ended: s.ended,
@@ -124,39 +137,56 @@ export function register(on, options = {}) {
     await $.fs.write(join(s.inbox, "mod", `${s.id}.json`), JSON.stringify(record))
   }
 
-  // One write at a time, each with the latest figures; a failed write never disturbs the session.
+  // One write at a time, each with the latest figures.
   function write($) {
     queue = queue.then(() => writeNow($)).catch(() => {})
     return queue
   }
 
-  on("session.start", async ($, e, next) => {
-    // a new session (also after /clear or a resume): find its id and the inbox again
-    Object.assign(s, { id: null, inbox: undefined, measure: null, ended: false, state: { status: "idle" } })
-    s.since = await $.clock.now()
-    s.model = await $.session.model()
-    await write($)
-    return next(e)
-  })
+  // Runs `update` for a session event and writes; a failure here never keeps the event from going on.
+  function observe(update) {
+    return async ($, e, next) => {
+      try {
+        if (await bind($)) {
+          await update($, e)
+          await write($)
+        }
+      } catch {
+        // nothing of this mod may disturb the session
+      }
+      return next(e)
+    }
+  }
 
-  on("session.measure", async ($, e, next) => {
-    s.measure = { rateLimits: e.rateLimits, cost: e.cost, context: e.context }
-    s.model = await $.session.model()
-    await write($)
-    return next(e)
-  })
+  on(
+    "session.start",
+    observe(async ($) => {
+      s.inbox = await resolveInbox($, options) // a new process: look for the inbox again
+      s.model = await $.session.model()
+    }),
+  )
 
-  on("session.state", async ($, e, next) => {
-    if (e.status !== s.state.status) s.since = await $.clock.now()
-    s.state = { status: e.status, waitingFor: e.waitingFor }
-    await write($)
-    return next(e)
-  })
+  on(
+    "session.measure",
+    observe(async ($, e) => {
+      s.measure = { rateLimits: e.rateLimits, cost: e.cost, context: e.context }
+      s.measuredAt = await $.clock.now()
+      s.model = await $.session.model()
+    }),
+  )
 
-  on("session.end", async ($, e, next) => {
-    s.ended = true
-    await write($)
-    s.id = null
-    return next(e)
-  })
+  on(
+    "session.state",
+    observe(async ($, e) => {
+      if (e.status !== s.state.status) s.since = await $.clock.now()
+      s.state = { status: e.status, waitingFor: e.waitingFor }
+    }),
+  )
+
+  on(
+    "session.end",
+    observe(async () => {
+      s.ended = true
+    }),
+  )
 }

@@ -15,6 +15,7 @@ WSL cannot reach a Windows program at 127.0.0.1 in WSL's default NAT networking,
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Callable, Mapping
@@ -24,7 +25,7 @@ APP_FOLDER = "ClaudeMonitorStreamDock"
 LINUX_FOLDER = "claude-monitor-streamdock"
 INBOX_VARIABLE = "CLAUDE_MONITOR_INBOX"
 
-Runner = Callable[[list[str]], str]  # runs a command and returns its standard output
+Runner = Callable[[list[str]], bytes]  # runs a command and returns its standard output
 
 
 def plugin_inbox(platform: str = sys.platform, env: Mapping[str, str] | None = None, home: Path | None = None) -> Path:
@@ -57,23 +58,47 @@ def in_wsl(env: Mapping[str, str] | None = None, proc_version: Path = Path("/pro
         return False
 
 
-def _run(command: list[str]) -> str:
+def _run(command: list[str]) -> bytes:
     # cmd.exe complains about a UNC working directory (the WSL file system): start it from the Windows drive
     cwd = "/mnt/c" if os.path.isdir("/mnt/c") else None
-    result = subprocess.run(command, capture_output=True, text=True, timeout=15, cwd=cwd, check=True)
-    return result.stdout
+    return subprocess.run(command, capture_output=True, timeout=15, cwd=cwd, check=True).stdout
 
 
 def windows_inbox_from_wsl(run: Runner = _run) -> Path:
-    """The Windows plugin's inbox as a WSL path (`/mnt/c/Users/<you>/AppData/Local/ClaudeMonitorStreamDock/inbox`)."""
-    local = run(["cmd.exe", "/d", "/c", "echo %LOCALAPPDATA%"]).strip().splitlines()
-    if not local or "%" in local[-1] or not local[-1]:
-        raise OSError("Windows did not report %LOCALAPPDATA%")
-    windows_path = local[-1].strip() + "\\" + APP_FOLDER + "\\inbox"
-    converted = run(["wslpath", "-u", windows_path]).strip()
+    """The Windows plugin's inbox as a WSL path (`/mnt/c/Users/<you>/AppData/Local/ClaudeMonitorStreamDock/inbox`).
+
+    `cmd.exe /u` writes UTF-16 to the pipe, so a user name in any language comes through (its code page would not)."""
+    try:
+        lines = run(["cmd.exe", "/d", "/u", "/c", "echo %LOCALAPPDATA%"]).decode("utf-16-le").strip().splitlines()
+        if not lines or "%" in lines[-1] or not lines[-1].strip():
+            raise OSError("Windows did not report %LOCALAPPDATA%")
+        windows_path = lines[-1].strip() + "\\" + APP_FOLDER + "\\inbox"
+        converted = run(["wslpath", "-u", windows_path]).decode("utf-8").strip()
+    except (subprocess.SubprocessError, UnicodeError) as e:
+        raise OSError(f"cannot find the Windows inbox from WSL: {e}") from e
     if not converted:
         raise OSError(f"wslpath could not convert {windows_path}")
     return Path(converted)
+
+
+def git_bash(
+    env: Mapping[str, str] | None = None,
+    which: Callable[[str], str | None] = shutil.which,
+    exists: Callable[[str], bool] = os.path.isfile,
+) -> str | None:
+    """Git Bash on Windows, where Claude Code runs status line commands when it is installed (else PowerShell)."""
+    env = os.environ if env is None else env
+    candidates = [env.get("CLAUDE_CODE_GIT_BASH_PATH", "")]
+    git = which("git")
+    if git:
+        folder = Path(git).parent  # ...\Git\cmd\git.exe or ...\Git\bin\git.exe
+        candidates += [str(folder.parent / "bin" / "bash.exe"), str(folder / "bash.exe")]
+    for base in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"):
+        if env.get(base):
+            candidates.append(str(Path(env[base]) / "Git" / "bin" / "bash.exe"))
+    if env.get("LOCALAPPDATA"):
+        candidates.append(str(Path(env["LOCALAPPDATA"]) / "Programs" / "Git" / "bin" / "bash.exe"))
+    return next((c for c in candidates if c and exists(c)), None)
 
 
 def bridge_inbox(

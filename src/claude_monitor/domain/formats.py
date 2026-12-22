@@ -13,7 +13,8 @@ received it (https://code.claude.com/docs/en/statusline). Fields read:
 
 Mod file `mod/<session id>.json`, written by the companion mod (companion/hooks/register.js), format 1:
 
-    {"format": 1, "source": "mod", "session_id": str, "environment": str, "captured_at": Unix ms,
+    {"format": 1, "source": "mod", "session_id": str, "environment": str, "captured_at": Unix ms (written),
+     "measured_at": Unix ms | null (the last session.measure),
      "model": str | null, "rate_limits": [{"kind": str, "percent": number, "resets_at": Unix s | null}],
      "cost_usd": number | null, "context_percent": number | null,
      "state": {"status": "busy" | "waiting" | "idle", "waiting_for": str | null, "since": Unix ms | null} | null,
@@ -64,7 +65,8 @@ def split_name(stem: str) -> tuple[str, str]:
 
 
 def parse_status_line(data: object, stem: str, modified: float) -> Reading | None:
-    """A status line file's reading, or None when it is not a status line input."""
+    """A status line file's reading, or None when it is not a status line input. Both times are the file's
+    modification time; the inbox keeps the earlier `captured_at` when the figures did not change."""
     if not isinstance(data, dict):
         return None
     environment, name_session = split_name(stem)
@@ -89,6 +91,7 @@ def parse_status_line(data: object, stem: str, modified: float) -> Reading | Non
         cost_usd=_number(_dict(data.get("cost")).get("total_cost_usd"), 0),
         context_percent=_number(_dict(data.get("context_window")).get("used_percentage"), 0, 100),
         model=_text(model.get("display_name")) or _text(model.get("id")),
+        updated_at=modified,
     )
 
 
@@ -102,7 +105,9 @@ def parse_mod(data: object, modified: float) -> Reading | None:
     environment = data.get("environment")
     if not isinstance(environment, str) or not _ENVIRONMENT.fullmatch(environment):
         environment = "unknown"
-    captured_ms = _number(data.get("captured_at"), 0)
+    written_ms = _number(data.get("captured_at"), 0)
+    measured_ms = _number(data.get("measured_at"), 0)
+    written = modified if written_ms is None else written_ms / 1000
     windows = []
     limits = data.get("rate_limits")
     for item in limits if isinstance(limits, list) else []:
@@ -124,11 +129,12 @@ def parse_mod(data: object, modified: float) -> Reading | None:
         source=MOD,
         session_id=session_id,
         environment=environment,
-        captured_at=modified if captured_ms is None else captured_ms / 1000,
+        captured_at=written if measured_ms is None else measured_ms / 1000,
         windows=tuple(sorted(windows, key=lambda w: w.kind)),
         cost_usd=_number(data.get("cost_usd"), 0),
         context_percent=_number(data.get("context_percent"), 0, 100),
         model=_text(data.get("model")),
         state=state,
         ended=data.get("ended") is True,
+        updated_at=written,
     )

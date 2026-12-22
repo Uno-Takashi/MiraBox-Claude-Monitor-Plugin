@@ -61,6 +61,24 @@ def test_a_broken_file_keeps_its_last_reading_until_it_is_fixed(tmp_path):
     assert len(box.read().readings) == 1  # a broken new file gives nothing
 
 
+def test_a_status_line_written_again_with_the_same_figures_keeps_their_time(tmp_path):
+    path = write(tmp_path / "inbox" / "statusline" / "linux--abc-123.json", status_line_json(five=10), mtime=NOW - 600)
+    box = inbox(tmp_path)
+    assert box.read().readings[0].captured_at == NOW - 600
+    data = {**status_line_json(five=10), "workspace": {"current_dir": "/elsewhere"}}  # other fields only
+    write(path, data, mtime=NOW - 5)
+    again = box.read().readings[0]
+    assert again.captured_at == NOW - 600 and again.updated_at == NOW - 5
+    write(path, status_line_json(five=11), mtime=NOW - 1)
+    assert box.read().readings[0].captured_at == NOW - 1
+
+
+def test_the_command_line_reads_without_cleaning_up(tmp_path):
+    old = write(tmp_path / "inbox" / "mod" / "m-1.json", mod_json(), mtime=NOW - files.KEEP_FOR - 1)
+    assert FileInbox(tmp_path / "inbox", now=lambda: NOW, clean_up=False).read().readings == ()
+    assert old.exists()
+
+
 def test_unchanged_files_are_not_parsed_again(tmp_path, monkeypatch):
     write(tmp_path / "inbox" / "mod" / "m-1.json", mod_json())
     box = inbox(tmp_path)

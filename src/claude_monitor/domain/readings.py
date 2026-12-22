@@ -67,13 +67,18 @@ class Reading:
     source: str  # STATUS_LINE or MOD
     session_id: str
     environment: str  # where the session runs: "windows", "wsl-Ubuntu", "linux", "darwin" or "unknown"
-    captured_at: float  # Unix time in seconds
+    captured_at: float  # Unix time in seconds when these figures were measured (or last changed)
     windows: tuple[RateWindow, ...] = ()
     cost_usd: float | None = None  # the session's cost so far, Claude Code's estimate at list prices
     context_percent: float | None = None  # how full the session's context window is
     model: str | None = None
     state: SessionState | None = None  # the mod only
     ended: bool = False  # the mod only: the session has ended
+    updated_at: float | None = None  # when the source last wrote it (a rewrite of old figures moves only this)
+
+    @property
+    def written_at(self) -> float:
+        return self.captured_at if self.updated_at is None else self.updated_at
 
     def window(self, kind: str) -> RateWindow | None:
         return next((w for w in self.windows if w.kind == kind), None)
