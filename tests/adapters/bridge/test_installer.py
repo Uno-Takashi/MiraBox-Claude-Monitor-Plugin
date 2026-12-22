@@ -266,19 +266,54 @@ def test_a_broken_state_file_and_a_failed_write(tmp_path, monkeypatch):
     assert not list(config.glob(".settings.json.*.tmp"))  # the temporary file is cleaned up
 
 
-def test_is_ours_matches_only_what_the_installer_writes(tmp_path):
+def test_is_ours_names_this_folders_bridge_script(tmp_path):
+    config = Path("/home/me/.claude")
     for shell in (POSIX, POWERSHELL):
-        command = installer.status_line_command(Path("C:/Users/me/.claude"), "C:/Users/me/inbox", shell, "mine.sh")
-        assert installer.is_ours({"command": command})
-    quoted = installer.status_line_command(Path("/home/it's/.claude"), "/inbox", POSIX)
-    assert installer.is_ours({"command": quoted})
+        command = installer.status_line_command(config, "/home/me/inbox", shell, "mine.sh")
+        assert installer.is_ours({"command": command}, config)
+    quoted_folder = Path("/home/it's/.claude")
+    quoted = installer.status_line_command(quoted_folder, "/inbox", POSIX)
+    assert installer.is_ours({"command": quoted}, quoted_folder)
+    for edited in (  # hand edits of the installed command are still the bridge
+        "bash '/home/me/.claude/claude-monitor/bridge.sh' statusline '/x' --pass | { mine.sh\n}",
+        "LANG=C sh /home/me/.claude/claude-monitor/bridge.sh statusline /x",
+    ):
+        assert installer.is_ours({"command": edited}, config), edited
+    windows = Path("C:/Users/me/.claude")
+    assert installer.is_ours({"command": r"sh 'C:\Users\me\.claude\claude-monitor\bridge.sh' statusline 'x'"}, windows)
     for other in (
         "python3 ~/src/claude-monitor/bridge.py",  # another program in a claude-monitor folder
-        "bash ~/.claude/claude-monitor/bridge.sh statusline /x",
+        "sh /home/other/.claude/claude-monitor/bridge.sh statusline /x",  # another configuration folder's
         "mine.sh",
     ):
-        assert not installer.is_ours({"command": other}), other
-    assert not installer.is_ours("x") and not installer.is_ours({})
+        assert not installer.is_ours({"command": other}, config), other
+    assert not installer.is_ours("x", config) and not installer.is_ours({}, config)
+
+
+def test_a_hand_edited_bridge_is_reinstalled_without_running_twice(tmp_path):
+    config = tmp_path / ".claude"
+    settings_file(config, {"statusLine": {"type": "command", "command": "mine.sh"}})
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    settings = read_settings(config)
+    settings["statusLine"]["command"] = "bash" + settings["statusLine"]["command"].removeprefix("sh")
+    settings_file(config, settings)
+    plan = installer.plan_install(config, "/inbox", POSIX, STAMP + "b")
+    assert plan.previous["command"] == "mine.sh"
+    assert plan.settings["statusLine"]["command"].count("bridge.sh") == 1
+    removal = installer.plan_uninstall(config, STAMP + "u")
+    assert removal.settings["statusLine"]["command"] == "mine.sh" and len(removal.files) == 3
+
+
+def test_a_bridge_command_not_recognised_keeps_its_scripts_on_uninstall(tmp_path):
+    config = tmp_path / ".claude"
+    installer.plan_install(config, "/inbox", POSIX, STAMP).apply()
+    odd = {"type": "command", "command": "sh ~/.claude/claude-monitor/bridge.sh statusline /inbox --pass | mine.sh"}
+    settings_file(config, {"statusLine": odd})
+    plan = installer.plan_uninstall(config, STAMP + "u")
+    assert plan.settings is None and plan.files == [] and not plan.changes_anything
+    assert any("not recognised here" in w for w in plan.warnings)
+    plan.apply()
+    assert (config / "claude-monitor" / "bridge.sh").exists() and read_settings(config)["statusLine"] == odd
 
 
 def test_an_unrelated_claude_monitor_status_line_is_kept_and_chained(tmp_path):

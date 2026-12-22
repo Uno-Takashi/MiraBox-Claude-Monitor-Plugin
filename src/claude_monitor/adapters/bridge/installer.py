@@ -22,7 +22,6 @@ from __future__ import annotations
 import json
 import math
 import os
-import re
 import shutil
 import stat
 import tempfile
@@ -34,15 +33,6 @@ from .scripts import SCRIPTS
 
 FOLDER = "claude-monitor"
 STATE = "bridge.json"
-# The exact start of the commands status_line_command writes (paths with forward slashes, as written)
-_OURS = (
-    re.compile(r"^sh '(?:[^']|'\\'')*/" + FOLDER + r"/bridge\.sh' statusline '"),
-    re.compile(
-        r'^powershell\.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "[^"]*/'
-        + FOLDER
-        + r'/bridge\.ps1" statusline "'
-    ),
-)
 POSIX = "posix"
 POWERSHELL = "powershell"
 SHELLS = (POSIX, POWERSHELL)
@@ -101,13 +91,28 @@ def chained_command(command: str) -> str | None:
     return None
 
 
-def is_ours(status_line: object) -> bool:
-    """Whether a status line runs this installer's bridge: its command starts exactly as `status_line_command` writes
-    it (another program that happens to live in a `claude-monitor` folder is not ours)."""
+def _script_paths(config_dir: Path) -> tuple[str, ...]:
+    return tuple((Path(config_dir) / FOLDER / name).as_posix() for name in ("bridge.sh", "bridge.ps1"))
+
+
+def is_ours(status_line: object, config_dir: Path) -> bool:
+    """Whether a status line runs the bridge of this configuration folder: its command names one of the folder's
+    bridge scripts by its full path, anywhere (also after a hand edit: `bash` for `sh`, a variable in front,
+    backslashes). Another program that happens to live in a `claude-monitor` folder elsewhere is not ours."""
     if not isinstance(status_line, dict):
         return False
     command = str(status_line.get("command", ""))
-    return any(p.match(command) for p in _OURS)
+    normalized = command.replace("\\", "/")
+    return any(
+        path in normalized or path.replace("'", "'\\''") in command  # also as the POSIX quoting writes a quote
+        for path in _script_paths(config_dir)
+    )
+
+
+def _mentions_a_bridge(status_line: object) -> bool:
+    if not isinstance(status_line, dict):
+        return False
+    return f"{FOLDER}/bridge." in str(status_line.get("command", "")).replace("\\", "/")
 
 
 def _read_text(path: Path) -> str | None:
@@ -277,7 +282,7 @@ def plan_install(config_dir: Path, inbox: str, shell: str, stamp: str) -> Instal
     settings = _parse_settings(settings_path, original)
     current = settings.get("statusLine")
     warnings: list[str] = []
-    if is_ours(current):  # installed before: keep what it passes on to, and the fields as they are now
+    if is_ours(current, config_dir):  # installed before: keep what it passes on to, and the fields as they are now
         previous = _recorded_previous(config_dir, current, warnings)
         extras = _extras(current)
     else:
@@ -342,17 +347,24 @@ def plan_uninstall(config_dir: Path, stamp: str) -> UninstallPlan:
     warnings: list[str] = []
     new: dict | None = None
     current = settings.get("statusLine")
-    if is_ours(current):
+    keep_files = False
+    if is_ours(current, config_dir):
         new = dict(settings)
         previous = _recorded_previous(config_dir, current, warnings)
         if previous is not None:
             new["statusLine"] = previous
         else:
             del new["statusLine"]
+    elif _mentions_a_bridge(current):  # a bridge, but not in a form found here: do not pull its scripts away
+        keep_files = True
+        warnings.append(
+            "statusLine still runs a claude-monitor bridge script in a form not recognised here; it and the scripts are"
+            " left so your status line keeps working. Edit statusLine by hand, then run uninstall again."
+        )
     elif current is not None:
         warnings.append("statusLine is not the bridge (changed since?); it is left as it is.")
     folder = config_dir / FOLDER
-    files = [folder / name for name in (*SCRIPTS, STATE) if (folder / name).exists()]
+    files = [] if keep_files else [folder / name for name in (*SCRIPTS, STATE) if (folder / name).exists()]
     backup = _backup_path(settings_path, stamp) if new is not None else None
     return UninstallPlan(config_dir, new, backup, files, warnings, original)
 
@@ -371,7 +383,7 @@ def inspect(config_dir: Path) -> BridgeStatus:
     current = settings.get("statusLine")
     state = load_state(config_dir) or {}
     command = str(current.get("command")) if isinstance(current, dict) and current.get("command") else None
-    ours = is_ours(current)
+    ours = is_ours(current, config_dir)
     inbox = state.get("inbox") if isinstance(state.get("inbox"), str) else None
     chained = chained_command(command) if ours and command else None
     return BridgeStatus(ours, inbox if ours else None, command, chained)
