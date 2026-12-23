@@ -40,7 +40,7 @@ from ..system.clock import SystemClock
 PROG = "claude-monitor"
 EXIT_ERROR, EXIT_USAGE, EXIT_NOT_CONFIRMED = 1, 2, 3
 MARKETPLACE = "Uno-Takashi/MiraBox-Claude-Monitor-Plugin"
-MOD_PLUGIN = "claude-monitor-bridge@claude-monitor-unofficial"
+MOD_PLUGIN = "streamdock-usage-bridge@claude-monitor-unofficial"
 NOTICE = "Claude Monitor (Unofficial) - not affiliated with or endorsed by Anthropic."
 
 

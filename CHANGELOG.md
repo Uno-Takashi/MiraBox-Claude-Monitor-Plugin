@@ -26,7 +26,7 @@ First version. Unofficial: not affiliated with or endorsed by Anthropic or MiraB
   session) and `accent` (sky blue bars).
 - The status line bridge (`bridge.sh` for POSIX shells, `bridge.ps1` for Windows PowerShell): saves Claude Code's
   status line input into the plugin's inbox and passes it on to the status line command you had.
-- The companion Claude Code mod `claude-monitor-bridge` (`companion/`, installed from this repository's
+- The companion Claude Code mod `streamdock-usage-bridge` (`companion/`, installed from this repository's
   marketplace): writes the plan windows, each session's cost, context and state from the terminal, the VS Code
   extension and the desktop app's Code tab. Local files only.
 - `claude-monitor`, a command line for Windows, macOS and Linux (WSL): `status` (text or JSON), `inbox`, `mod`, and

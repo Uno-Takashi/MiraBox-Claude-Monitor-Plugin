@@ -72,7 +72,11 @@ versions) apply here.
    the Dev Container's `lts` follows the newest LTS by itself). Move it to a newer LTS line before the pinned one
    reaches its end of life (<https://nodejs.org/en/about/previous-releases>), and run `node --test "companion/test/*.test.mjs"`
    on it.
-4. **Merging**: no CI builds the Dev Container, and a container cannot rebuild itself.
+4. **Claude Code in CI**: `test.yml` pins `CLAUDE_CODE_VERSION`, the Claude Code that runs `claude plugin validate`
+   on the companion mod and the marketplace. Move it to the newest version published at least a day ago
+   (`npm view @anthropic-ai/claude-code time --json`), run the same two commands in a temporary `HOME` and
+   `CLAUDE_CONFIG_DIR`, and fix what the newer check reports (in the mod, with `node --test` passing) in the same PR.
+5. **Merging**: no CI builds the Dev Container, and a container cannot rebuild itself.
    - Lockfile-only changes, feature minor/patch updates, Actions and Node.js updates: merge when CI is green (CI runs
      the whole build matrix, so the Actions themselves are exercised).
    - A base image or feature major goes in its own PR, merged only when `devcontainer build --workspace-folder

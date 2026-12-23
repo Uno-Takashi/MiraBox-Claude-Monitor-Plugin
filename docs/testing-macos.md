@@ -44,7 +44,7 @@ end. Unofficial: not affiliated with or endorsed by Anthropic.
 | 7 | Press the knob | The picture stays or refreshes (no error) |
 | 8 | Drag the usage key onto a key, press it four times | 5-HOUR, WEEKLY, CONTEXT, TODAY (`~$...` estimated), back to 5-HOUR |
 | 9 | Open the usage key's settings, choose Colours: Status | The bar turns amber above the "Near limit" threshold (try 50 % if your share is low); white again with "White" |
-| 10 | Install the mod: in Claude Code, `/plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin`, then `/plugin install claude-monitor-bridge@claude-monitor-unofficial`; leave the inbox empty (it uses the folder from step 4) | The plugin installs; `./claude-monitor status` lists a `mod` reading after your next prompt |
+| 10 | Install the mod: in Claude Code, `/plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin`, then `/plugin install streamdock-usage-bridge@claude-monitor-unofficial`; leave the inbox empty (it uses the folder from step 4) | The plugin installs; `./claude-monitor status` lists a `mod` reading after your next prompt |
 | 11 | Drag the sessions key onto a key; ask Claude in Terminal to run a shell command that needs your approval | While Claude works: three squares and "1 BUSY"; at the approval prompt: the exclamation mark and "1 WAITING", and a badge on the usage knob |
 | 12 | Press the sessions key, then answer the prompt | The exclamation mark goes (the caption still says "1 WAITING" until you answer); after the turn: "1 IDLE" |
 | 13 | Optional: repeat step 5 in the VS Code extension's panel and in the desktop app's Code tab | The knob updates through the mod (the status line bridge does not run there) |
@@ -71,7 +71,7 @@ end. Unofficial: not affiliated with or endorsed by Anthropic.
 ## Uninstall
 
 1. `./claude-monitor bridge uninstall` (your previous status line comes back), and in Claude Code
-   `/plugin uninstall claude-monitor-bridge`.
+   `/plugin uninstall streamdock-usage-bridge`.
 2. Quit Stream Dock, delete the `com.unotakashi.claudemonitor.sdPlugin` folder and
    `~/Library/Application Support/ClaudeMonitorStreamDock/`, start Stream Dock.
 3. Compare `~/.claude/settings.json` with your backup from install step 5.

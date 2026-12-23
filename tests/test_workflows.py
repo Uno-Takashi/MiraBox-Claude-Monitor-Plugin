@@ -38,6 +38,17 @@ def test_the_checks_are_one_reusable_workflow():
     assert t.index("actions/setup-node@") < t.index(NODE_TESTS)
 
 
+def test_claude_code_validates_the_mod_with_a_pinned_version_and_no_real_configuration():
+    t = text("test.yml")
+    pin = re.search(r'CLAUDE_CODE_VERSION: "(\S+)"', t)
+    assert pin and re.fullmatch(r"\d+\.\d+\.\d+", pin.group(1)), "Claude Code is pinned to an exact version"
+    for check in ("plugin validate ./companion", "plugin validate ."):
+        assert f'npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" {check}' in t, check
+    step = t[t.index("CLAUDE_CODE_VERSION:") : t.index("plugin validate ./companion")]
+    assert 'export HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude"' in step
+    assert t.index("actions/setup-node@") < t.index("plugin validate ./companion")
+
+
 def test_ci_runs_the_checks_and_the_build():
     assert "uses: ./.github/workflows/test.yml" in job("ci.yml", "test")
     assert "coverage-comment: true" in job("ci.yml", "test")

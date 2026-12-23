@@ -66,7 +66,7 @@ def test_the_inbox_command(tmp_path):
 
 def test_the_mod_command(tmp_path):
     code, out, _ = run("mod")
-    assert code == 0 and "claude plugin install claude-monitor-bridge@claude-monitor-unofficial" in out
+    assert code == 0 and "claude plugin install streamdock-usage-bridge@claude-monitor-unofficial" in out
     assert str(tmp_path / "inbox") in out and "not affiliated" in out
 
 

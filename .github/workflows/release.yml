@@ -67,7 +67,7 @@ jobs:
 
           The companion Claude Code mod is not a release file: install it from this repository's marketplace
           (`claude plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin`, then
-          `claude plugin install claude-monitor-bridge@claude-monitor-unofficial`; `claude-monitor mod` prints the same).
+          `claude plugin install streamdock-usage-bridge@claude-monitor-unofficial`; `claude-monitor mod` prints the same).
 
           The macOS files are built and smoke-tested by CI only and not yet tried on a Mac: see
           [docs/testing-macos.md](https://github.com/Uno-Takashi/MiraBox-Claude-Monitor-Plugin/blob/main/docs/testing-macos.md)

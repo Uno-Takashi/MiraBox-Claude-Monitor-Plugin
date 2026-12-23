@@ -9,7 +9,7 @@
   },
   "plugins": [
     {
-      "name": "claude-monitor-bridge",
+      "name": "streamdock-usage-bridge",
       "source": "./companion",
       "description": "Unofficial. Writes plan usage and session state to the Claude Monitor Stream Dock plugin's inbox folder. Local files only.",
       "version": "0.1.0",
