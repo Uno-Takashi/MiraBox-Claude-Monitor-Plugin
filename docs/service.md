@@ -185,6 +185,10 @@ after each turn and when a window moves a whole point. The plugin polls every 2 
   place, `-Pass`); the installer and the command line on temporary folders, also in the frozen Windows and Linux
   binaries (`scripts/cli_smoke.py`); the plugin in the frozen Windows binary against a fake Stream Dock
   (`scripts/exe_smoke.py`).
-- Not yet verified with the real Claude Code: the status line bridge in a live session, the mod in the terminal,
-  the VS Code extension and the desktop app, and on macOS. Whether the desktop app's Code tab runs status line
-  commands is not documented.
+- Verified with Claude Code 2.1.355 against a local stand-in for the API (docs/feasibility.md, 2026-12-24): the mod
+  loads on Windows and in WSL, also with the environment of the desktop app's WSL sessions, and its record reaches
+  the Windows inbox; the installed status line commands write the inbox. The desktop app's WSL sessions run no status
+  line command, so there only a mod installed inside WSL reports.
+- Not yet verified with the real Claude Code: rate-limit windows from a signed-in session, the status line bridge in
+  a live terminal session, the mod in the VS Code extension and on macOS. Whether the desktop app's Code tab runs
+  status line commands in local sessions is not documented.

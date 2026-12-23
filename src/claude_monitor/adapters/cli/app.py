@@ -221,7 +221,8 @@ def _mod(out: TextIO) -> int:
     lines = [
         NOTICE,
         "The companion mod reports plan usage and each session's state from the terminal, the VS Code extension and",
-        "the desktop app's Code tab (not from the desktop app's WSL or SSH sessions). Install it in Claude Code:",
+        "the desktop app's Code tab. Install it with the Claude Code of this system (for WSL sessions, also those of",
+        "the desktop app, inside WSL; a mod installed on Windows does not run there):",
         f"  claude plugin marketplace add {MARKETPLACE}",
         f"  claude plugin install {MOD_PLUGIN}",
         "When Claude Code asks for the inbox folder (or later in /config), give:",

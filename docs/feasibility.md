@@ -55,9 +55,9 @@ affiliated with or endorsed by Anthropic. Verdict: **Go with limits**, approved 
 | # | Source | Official? | Where | Credentials | Clients covered | Stability | Verified here |
 |---|---|---|---|---|---|---|---|
 | S1 | Status line input JSON, forwarded by a small bridge command | Official, documented | `statusLine` command in Claude Code settings; JSON on stdin | none | `claude` in a terminal: Windows, WSL/Linux, macOS; JetBrains terminal (inferred). **Not** the VS Code panel (issue #107376, community tests on 2.1.351). Desktop Code tab: unknown | Documented fields; `rate_limits` only for Pro/Max/Ultra and after the first response | n (docs only) |
-| S2 | Companion Claude Code mod (a Claude Code plugin) writing `$.session.usage()` / `session.measure` figures to a file | Official, documented (mods are on by default since 2.1.287; new API) | `~/.claude/plugins`; writes with `$.fs.write` | none | Terminal, VS Code panel (extension 2.1.299+), Desktop Code tab. **Not** Desktop WSL or SSH sessions ("plugins aren't available in WSL sessions") | Public type declarations; may evolve | n (docs and type declarations only) |
+| S2 | Companion Claude Code mod (a Claude Code plugin) writing `$.session.usage()` / `session.measure` figures to a file | Official, documented (mods are on by default since 2.1.287; new API) | `~/.claude/plugins`; writes with `$.fs.write` | none | Terminal, VS Code panel (extension 2.1.299+), Desktop Code tab. **Not** Desktop WSL or SSH sessions ("plugins aren't available in WSL sessions"); but Claude Code in WSL loads a mod installed in WSL's own `~/.claude`, also with the Desktop WSL-session environment (2026-12-24, below) | Public type declarations; may evolve | n (docs and type declarations only) |
 | S3 | `/usage` through the user's own `claude` binary (`claude -p "/usage" --output-format stream-json`, read `usage_report`) | Official interface; `SDKUsageReport` is documented as experimental. Its delivery through the CLI's stream-json is inferred | the plugin starts `claude` (Windows, or in WSL with `wsl.exe`, or macOS) | The user's Claude Code login, used by Claude Code itself; the plugin never sees it. **Needs consent** | Any account with a claude.ai sign-in; covers use on every surface | Experimental type; the usage endpoint is rate limited ("Showing last-known usage") | n (needs consent) |
-| S4 | Hooks (command hooks writing a file; HTTP hooks for Windows-native sessions) | Official, documented | `hooks` in Claude Code settings | none | "Hooks run in the terminal, IDE extensions, the Desktop app, and cloud sessions"; Desktop WSL sessions: unknown | Documented | n |
+| S4 | Hooks (command hooks writing a file; HTTP hooks for Windows-native sessions) | Official, documented | `hooks` in Claude Code settings | none | "Hooks run in the terminal, IDE extensions, the Desktop app, and cloud sessions"; Desktop WSL sessions: a command hook in WSL's user settings runs there (observed 2026-12-24) | Documented | n |
 | S5 | `claude agents --json` (running sessions: `status` busy / waiting / idle, `waitingFor`) | Official, documented | the plugin runs `claude` | none (runs the binary) | Wherever `claude` is on the path. Whether VS Code and Desktop sessions are listed: unknown | Documented | n |
 | S6 | Session registry `~/.claude/sessions/<pid>.json` | Undocumented | local files | none | All local surfaces (observed entry points `claude-vscode`, `claude-desktop`) | Internal, may change | y (field names, value counts) |
 | S7 | Transcripts `~/.claude/projects/<project>/<session>.jsonl` | Location documented; format "internal to Claude Code and changes between versions" | local files; they hold conversations, so only usage fields may be parsed | none | All local surfaces | "can break on any release" | y (structure only) |
@@ -92,7 +92,7 @@ affiliated with or endorsed by Anthropic. Verdict: **Go with limits**, approved 
 | Claude Code CLI on Windows | S1 to S8 | `%USERPROFILE%\.claude`; HTTP to `127.0.0.1` works too |
 | Claude Code CLI in WSL | S1 to S8 | The bridge writes into a Windows folder (`/mnt/c/...`), or the plugin reads `\\wsl.localhost\<distro>\home\<user>\...`. HTTP to the Windows host needs its IP in NAT mode (Microsoft documentation) |
 | VS Code extension (Windows or WSL remote) | S2, S3, S4, S6, S7, S8 (inferred) | The status line does not run there (issue #107376) |
-| Claude desktop app, Code tab | S2 (not in WSL or SSH sessions), S3, S4, S6, S7 (transcripts in `~/.claude/projects`, documented; `claude-desktop` sessions observed in WSL) | Status line: unknown |
+| Claude desktop app, Code tab | S2 (in WSL sessions only when installed inside WSL; not SSH), S3, S4, S6, S7 (transcripts in `~/.claude/projects`, documented; `claude-desktop` sessions observed in WSL) | Status line: unknown locally; WSL sessions ran none (2026-12-24) |
 | Claude desktop app chat, claude.ai, mobile | Plan limits only, through any Claude Code reading (S1 to S3) | No local or documented usage data |
 | macOS (CLI and desktop app) | Same as Windows | `~/.claude`; tokens live in the Keychain and are never touched. Not tested here |
 | Anthropic API (Console organization) | S9 with an Admin API key | Opt-in |
@@ -161,6 +161,23 @@ noted, not read.
 - Still not verified, for a session with the user: the status line bridge and the mod in live Claude Code sessions
   (terminal, VS Code extension, desktop app's Code tab, WSL), the plugin on the real N4 Pro, and macOS.
 
+### Installed on the developer's PC (2026-12-24)
+
+With the user's consent, the plugin was installed into MiraBox Stream Dock, and the status line bridge and the mod
+into Claude Code's real configuration on Windows and in WSL (each change shown first, with backups). Checks, with no
+credentials read and no Anthropic endpoint called:
+
+| Check | Environment | Result |
+|---|---|---|
+| How the desktop app runs WSL sessions: process arguments and environment variable names (no values but non-secret flags) | WSL, Claude Code 2.1.355 started by the desktop app | stream-json mode, `--setting-sources=user,project,local`, entry point `claude-desktop`, `CLAUDE_SSH_DAEMON_CHILD=1`. Plugins installed in WSL's `~/.claude` are loaded there (their skills are listed), and a command hook in WSL's user settings runs |
+| `statusLine` added to WSL's settings while desktop WSL sessions were running | WSL | no status line file in the inbox: those sessions run no status line command |
+| Claude Code `-p` with a temporary configuration folder, a dummy API key and `ANTHROPIC_BASE_URL` set to a local stand-in for the Messages API; the mod from `--plugin-dir` | WSL, the desktop app's 2.1.355 build, with `CLAUDE_SSH_DAEMON_CHILD=1` and entry point `claude-desktop`; Windows, 2.1.355 from npm | the mod loaded; `session.measure` fired (cost and context; no rate-limit windows with an API key); the record reached the Windows plugin's inbox: from WSL through the inbox in `bridge.json` (`/mnt/c/...`), on Windows through `%LOCALAPPDATA%` |
+| The installed status line commands, fed made-up status line input | WSL (`sh`), Windows (Git Bash, as Claude Code runs it) | `statusline/wsl-<distribution>--<id>.json` and `statusline/windows--<id>.json` in the inbox; `claude-monitor status` combined both |
+| Installing the mod with `claude plugin marketplace add` / `install` | Windows `claude.exe` 2.1.158 (older than mods; it only installs the files); WSL, the desktop app's 2.1.355 build | installed; Claude Code adds `enabledPlugins` and `extraKnownMarketplaces` to the user settings |
+
+Still open: rate-limit windows from a signed-in session (which plans get them), the plugin on the N4 Pro with live
+data, and the status line in a live terminal session.
+
 ## Risks and safety rules
 
 - **Never** read OAuth tokens, `.credentials.json`, the macOS Keychain, browser cookies or `.env` files; never
@@ -209,10 +226,13 @@ Considered and not built, so a later version can revisit them with the user:
 
 ## Open questions
 
-- Does the status line run in the Desktop Code tab, and do settings hooks run in Desktop WSL sessions? (Test with
-  the user.)
+- Does the status line run in the Desktop Code tab's local sessions? (Its WSL sessions ran none; settings hooks do
+  run there: 2026-12-24.)
+- Which plans get `rate_limits` in a real session (the documentation names Pro, Max and Ultra)?
 - Does `claude agents --json` list sessions started from VS Code and the desktop app?
 - Does `claude -p "/usage" --output-format stream-json` carry `usage_report`, and does it spend tokens?
 - Several Claude accounts (for example a different sign-in on Windows and in WSL): the status line carries no
   account id. Show readings per environment, or assume one account?
-- Do the mods API's file writes reach a Windows folder from a WSL-remote VS Code session (`/mnt/c/...`)?
+- Do the mods API's file writes reach a Windows folder from a WSL-remote VS Code session (`/mnt/c/...`)? (They do
+  from Claude Code in WSL in `-p` mode: 2026-12-24.)
+- Dev containers do not see `/mnt/c`: support them (a bind mount of the inbox), or leave them out?

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- WSL: the documentation and `claude-monitor mod` now say that the desktop app's WSL sessions run the mod when it is
+  installed inside WSL (with WSL's own Claude Code), and that they run no status line command. Checked with Claude
+  Code 2.1.355 against a local stand-in for the API; dev containers, which do not see `/mnt/c`, are not supported.
+
 ## [0.1.0] - 2026-12-22
 
 First version. Unofficial: not affiliated with or endorsed by Anthropic or MiraBox.
