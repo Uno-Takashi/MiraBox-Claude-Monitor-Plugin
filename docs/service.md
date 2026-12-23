@@ -168,7 +168,8 @@ in `bridge.json`, else this system's (in WSL the Windows plugin's). It shows the
 inbox folder when it is missing (a link to nothing would stop the containers from starting), replaces an old link,
 and replaces a plain folder at that place only when it is empty or holds nothing but inbox files (`mod/*.json`,
 `statusline/*.json`, `*.tmp`) that a container wrote before the link existed. It refuses
-`/mnt/claude-monitor-inbox` (run inside a container) and a target inside the link. `unlink` deletes only the link
+`/mnt/claude-monitor-inbox` (run inside a container) and a target inside the link. On Windows the command only says
+to run it in WSL: containers started from a Windows folder are not covered. `unlink` deletes only the link
 (and the `claude-monitor` folder if that leaves it empty); `show` prints its state and the lines a project needs:
 
 ```jsonc

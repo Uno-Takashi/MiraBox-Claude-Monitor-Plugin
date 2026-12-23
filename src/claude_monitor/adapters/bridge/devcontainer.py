@@ -7,9 +7,10 @@ container does not mount, and its path names the Windows user, so a project cann
 `/mnt/claude-monitor-inbox` (Docker mounts the folder the link points at) and sets `CLAUDE_MONITOR_INBOX` to that
 path, which the companion mod prefers to the inbox in `bridge.json` (`snippet()` prints the lines).
 
-Like the installer, nothing changes before the person has seen the plan and said yes. A folder that a project's
-`initializeCommand` made before the link existed (empty, or holding only inbox files that no plugin reads) is
-replaced; anything else in the way is left alone.
+The link is made where the containers start: in WSL (on Windows), on macOS or on Linux; the command line sends
+Windows users to WSL. Like the installer, nothing changes before the person has seen the plan and said yes. A folder
+that a project's `initializeCommand` made before the link existed (empty, or holding only inbox files that no plugin
+reads) is replaced; anything else in the way is left alone.
 """
 
 from __future__ import annotations
@@ -123,13 +124,13 @@ class LinkPlan:
 def plan_link(config_dir: Path, inbox: Path) -> LinkPlan:
     """What linking would change; nothing is written until `apply()`."""
     status = inspect_link(config_dir)
-    if not inbox.is_absolute():
-        raise BridgeError(f"the inbox {inbox} is not an absolute path.")
     if inbox.as_posix() == CONTAINER_INBOX:
         raise BridgeError(
             f"the inbox is {CONTAINER_INBOX}, the path inside a dev container: run this where the containers are"
             " started (in WSL, or on the Mac or Linux machine), not in a container."
         )
+    if not inbox.is_absolute():
+        raise BridgeError(f"the inbox {inbox} is not an absolute path.")
     if inbox == status.path or status.path in inbox.parents:
         raise BridgeError(f"the inbox {inbox} is the link itself; give the plugin's inbox with --inbox.")
     if inbox.exists() and not inbox.is_dir():

@@ -105,7 +105,8 @@ def smoke(exe: Path, tmp: Path, version: str) -> int:
     assert not (config / "claude-monitor").exists() and list(config.glob("settings.json.claude-monitor-*.bak"))
     assert out["inbox (CLAUDE_MONITOR_INBOX)"].strip() == str(inbox)
     assert "claude plugin marketplace add" in out["mod"] and str(inbox) in out["mod"]
-    assert "target=/mnt/claude-monitor-inbox" in out["devcontainer show"], out["devcontainer show"]
+    want = "start from WSL" if sys.platform == "win32" else "target=/mnt/claude-monitor-inbox"
+    assert want in out["devcontainer show"], out["devcontainer show"]
     if "devcontainer link --yes" in out:
         assert "Done." in out["devcontainer link --yes"] and "Removed." in out["devcontainer unlink --yes"]
         assert not (config / "claude-monitor").exists() and inbox.is_dir()

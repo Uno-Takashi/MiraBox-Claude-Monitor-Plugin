@@ -191,6 +191,7 @@ def main(
     err: TextIO | None = None,
     answer: Callable[[str], str] = input,
     interactive: bool | None = None,
+    platform: str | None = None,
 ) -> int:
     """Run the command line; returns the exit code (see the module docstring)."""
     out = out or sys.stdout
@@ -209,7 +210,7 @@ def main(
         if args.command == "mod":
             return _mod(out)
         if args.command == "devcontainer":
-            return _devcontainer(args, out, answer, interactive)
+            return _devcontainer(args, out, err, answer, interactive, sys.platform if platform is None else platform)
         return _bridge(args, out, answer, interactive)
     except SimulatorSetting as e:
         print(f"{PROG}: {e}", file=err)
@@ -282,7 +283,23 @@ def _link_state(st: devcontainer.LinkStatus) -> str:
     return "something else is there: move it away, then run `claude-monitor devcontainer link`."
 
 
-def _devcontainer(args: argparse.Namespace, out: TextIO, answer: Callable[[str], str], interactive: bool) -> int:
+WINDOWS_CONTAINERS = (
+    "Dev containers start from WSL here (or on macOS, Linux): run `claude-monitor devcontainer` in WSL, where the"
+    " link goes into WSL's ~/.claude. Containers started from a Windows folder are not covered."
+)
+
+
+def _devcontainer(
+    args: argparse.Namespace,
+    out: TextIO,
+    err: TextIO,
+    answer: Callable[[str], str],
+    interactive: bool,
+    platform: str,
+) -> int:
+    if platform == "win32":
+        print(WINDOWS_CONTAINERS, file=out if args.action == "show" else err)
+        return 0 if args.action == "show" else EXIT_ERROR
     config = _full(args.config_dir) if args.config_dir else paths.claude_config_dir()
     if args.action == "show":
         st = devcontainer.inspect_link(config)

@@ -3,12 +3,17 @@
 import io
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
 
 from claude_monitor.adapters.cli import app
 from tests.factories import status_line_json
+
+links = pytest.mark.skipif(
+    sys.platform == "win32", reason="the dev container link is made in WSL, on macOS or on Linux"
+)
 
 
 def run(*argv, answer="n", interactive=True):
@@ -201,6 +206,7 @@ def test_the_backup_actually_written_is_named(tmp_path, monkeypatch):
     assert second.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000-2.bak")
 
 
+@links
 def test_devcontainer_show_link_and_unlink(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude"))
@@ -224,6 +230,7 @@ def test_devcontainer_show_link_and_unlink(tmp_path, monkeypatch):
     assert code == 0 and "No link for dev containers" in out and "Nothing to change." in out
 
 
+@links
 def test_devcontainer_show_names_what_is_wrong(tmp_path):
     link = tmp_path / "claude-config" / "claude-monitor" / "inbox"
     link.parent.mkdir(parents=True)
@@ -238,6 +245,7 @@ def test_devcontainer_show_names_what_is_wrong(tmp_path):
     assert "something else is there" in out and f"source={link.as_posix()},target=" in out
 
 
+@links
 def test_devcontainer_link_finds_the_inbox_the_mod_uses(tmp_path, monkeypatch):
     config = tmp_path / "claude-config"
     link = config / "claude-monitor" / "inbox"
@@ -251,6 +259,7 @@ def test_devcontainer_link_finds_the_inbox_the_mod_uses(tmp_path, monkeypatch):
     assert run("devcontainer", "link", "--yes")[0] == 0 and link.resolve() == recorded.resolve()
 
 
+@links
 def test_devcontainer_link_refuses_the_path_inside_a_container(monkeypatch):
     monkeypatch.setenv("CLAUDE_MONITOR_INBOX", "/mnt/claude-monitor-inbox")
     code, _, err = run("devcontainer", "link", "--yes")
@@ -259,3 +268,11 @@ def test_devcontainer_link_refuses_the_path_inside_a_container(monkeypatch):
 
 def test_the_mod_command_points_at_dev_containers():
     assert "claude-monitor devcontainer show" in run("mod")[1]
+
+
+def test_devcontainer_on_windows_points_to_wsl(tmp_path):
+    for argv, want in ((["show"], 0), (["link", "--yes"], app.EXIT_ERROR), (["unlink", "--yes"], app.EXIT_ERROR)):
+        out, err = io.StringIO(), io.StringIO()
+        code = app.main(["devcontainer", *argv], out=out, err=err, platform="win32")
+        assert code == want and "start from WSL" in out.getvalue() + err.getvalue()
+    assert not (tmp_path / "claude-config").exists()

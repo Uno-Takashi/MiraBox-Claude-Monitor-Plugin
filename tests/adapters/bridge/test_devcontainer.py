@@ -1,6 +1,7 @@
 """The link for dev containers (adapters.bridge.devcontainer), always on temporary folders."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -8,6 +9,9 @@ import pytest
 from claude_monitor.adapters.bridge import devcontainer
 from claude_monitor.adapters.bridge.devcontainer import CONTAINER_INBOX
 from claude_monitor.adapters.bridge.installer import BridgeError
+
+# The link is made where dev containers start: WSL, macOS or Linux (on Windows the command line sends people to WSL).
+links = pytest.mark.skipif(sys.platform == "win32", reason="the link is made in WSL, on macOS or on Linux")
 
 
 @pytest.fixture
@@ -24,6 +28,7 @@ def link(config):
     return config / "claude-monitor" / "inbox"
 
 
+@links
 def test_what_is_at_the_links_place(config, inbox):
     assert devcontainer.inspect_link(config).kind == "missing"
     link(config).parent.mkdir(parents=True)
@@ -40,6 +45,7 @@ def test_what_is_at_the_links_place(config, inbox):
     assert devcontainer.inspect_link(config).kind == "other"
 
 
+@links
 def test_link_makes_the_link_and_the_missing_inbox(config, inbox):
     plan = devcontainer.plan_link(config, inbox)
     assert plan.changes_anything and plan.create_target
@@ -56,6 +62,7 @@ def test_link_makes_the_link_and_the_missing_inbox(config, inbox):
     assert not devcontainer.plan_link(config, inbox).changes_anything
 
 
+@links
 def test_link_replaces_a_link_to_another_inbox(config, inbox, tmp_path):
     old = tmp_path / "old-inbox"
     old.mkdir()
@@ -69,6 +76,7 @@ def test_link_replaces_a_link_to_another_inbox(config, inbox, tmp_path):
     assert link(config).resolve() == inbox.resolve() and old.is_dir()
 
 
+@links
 def test_a_link_to_the_inbox_that_was_deleted_is_mended(config, inbox):
     link(config).parent.mkdir(parents=True)
     link(config).symlink_to(inbox, target_is_directory=True)
@@ -78,6 +86,7 @@ def test_a_link_to_the_inbox_that_was_deleted_is_mended(config, inbox):
     assert devcontainer.inspect_link(config).working
 
 
+@links
 def test_link_replaces_a_folder_a_container_made_before_it(config, inbox):
     folder = link(config)
     (folder / "mod").mkdir(parents=True)
@@ -91,6 +100,7 @@ def test_link_replaces_a_folder_a_container_made_before_it(config, inbox):
     assert folder.is_symlink() and not (inbox / "mod").exists()
 
 
+@links
 def test_link_replaces_an_empty_folder(config, inbox):
     link(config).mkdir(parents=True)
     plan = devcontainer.plan_link(config, inbox)
@@ -146,6 +156,7 @@ def test_link_changes_nothing_when_the_place_changed_after_the_plan(config, inbo
     assert not inbox.exists() and not link(config).is_symlink()
 
 
+@links
 def test_unlink_removes_only_the_link(config, inbox):
     devcontainer.plan_link(config, inbox).apply()
     (config / "claude-monitor" / "bridge.sh").write_text("#!/bin/sh\n", encoding="utf-8")
@@ -156,6 +167,7 @@ def test_unlink_removes_only_the_link(config, inbox):
     assert not link(config).is_symlink() and inbox.is_dir() and (config / "claude-monitor" / "bridge.sh").exists()
 
 
+@links
 def test_unlink_removes_the_folder_it_leaves_empty(config, inbox):
     devcontainer.plan_link(config, inbox).apply()
     devcontainer.plan_unlink(config).apply()
@@ -170,6 +182,7 @@ def test_unlink_without_a_link(config, inbox):
     assert not plan.changes_anything and plan.describe() == [f"{link(config)} is not a link; it is left as it is."]
 
 
+@links
 def test_unlink_changes_nothing_when_the_link_changed_after_the_plan(config, inbox, tmp_path):
     devcontainer.plan_link(config, inbox).apply()
     plan = devcontainer.plan_unlink(config)
