@@ -30,7 +30,8 @@ versions) apply here.
 1. `git status` must be clean on `main`; `git pull --ff-only`. If not clean, **ask** (do not touch it).
 2. `mkdir -p .maintenance`.
 3. Record the current state in `<W>/before.md`: `uv --version`, `uv run python --version`, `.python-version`,
-   `uv tree --outdated --depth 1`, `node --version`, the `node-version` in `.github/workflows/test.yml`, the feature
+   `uv tree --outdated --depth 1`, `node --version`, the `node-version` and `CLAUDE_CODE_VERSION` in
+   `.github/workflows/test.yml`, the feature
    versions in `.devcontainer/devcontainer-lock.json`, every `uses:` line in `.github/workflows/*.yml`, the SDK
    commit named in `THIRD_PARTY_NOTICES.md`, and the date of the last upstream review (§5) from the previous
    `<W>/before.md` if there is one.
@@ -77,8 +78,8 @@ versions) apply here.
    (`npm view @anthropic-ai/claude-code time --json`), run the same two commands in a temporary `HOME` and
    `CLAUDE_CONFIG_DIR`, and fix what the newer check reports (in the mod, with `node --test` passing) in the same PR.
 5. **Merging**: no CI builds the Dev Container, and a container cannot rebuild itself.
-   - Lockfile-only changes, feature minor/patch updates, Actions and Node.js updates: merge when CI is green (CI runs
-     the whole build matrix, so the Actions themselves are exercised).
+   - Lockfile-only changes, feature minor/patch updates, Actions, Node.js and Claude Code pin updates: merge when CI
+     is green (CI runs the whole build matrix and `claude plugin validate`, so the Actions and the pin are exercised).
    - A base image or feature major goes in its own PR, merged only when `devcontainer build --workspace-folder
      <that branch's checkout>` passes on the host. If this session is inside the container, leave the PR open
      and list "rebuild the container to check, then merge" under follow-ups.
@@ -126,7 +127,7 @@ Since the last review (§1), read:
 2. **The mods API** ([types](https://github.com/anthropics/claude-code/blob/main/mods/types/claude-code.d.ts)):
    `gh api "repos/anthropics/claude-code/commits?path=mods/types/claude-code.d.ts&since=<date>"`. Check the events
    and calls the companion mod uses (`companion/hooks/register.js`: `session.start`, `session.measure`,
-   `session.state`, `session.end`, `$.session`, `$.fs`, `$.env`, `$.clock`). A change that breaks the mod: fix it in a PR with
+   `session.state`, `session.end`, `$.session`, `$.fs`, `$.env`, `$.clock`, `$.ui.log`). A change that breaks the mod: fix it in a PR with
    `node --test "companion/test/*.test.mjs"` updated (the fake `$` answers as the types describe); the mod's version moves with
    the project's (§8).
 3. **Anthropic's terms** ([legal and compliance](https://code.claude.com/docs/en/legal-and-compliance)): re-read
@@ -170,7 +171,7 @@ End with this (when called by bulk-maintenance, put its summary first):
 - Security: fixed <packages / none>; left <package, severity, why / none>
 - Merged PRs: #<n> <title> …
 - Left open: #<n> <title> — <reason>
-- Versions: Python <a> → <b> · uv · Pillow · PyInstaller · websocket-client (majors only) · Node.js in CI · Actions
+- Versions: Python <a> → <b> · uv · Pillow · PyInstaller · websocket-client (majors only) · Node.js in CI · Claude Code (validate pin) · Actions
 - Upstream: status line docs <changes / none> · mods API types <commits / none> · legal page <changes / none> · StreamDock SDK <commits / none>
 - Behaviour changes: <pictures, readings, build output / none>
 - Release: <v<x.y.z> published / not released (why)>

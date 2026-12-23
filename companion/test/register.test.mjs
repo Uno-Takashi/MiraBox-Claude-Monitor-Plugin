@@ -219,6 +219,23 @@ test("the surface comes from surfaces() where there is one, else surface()", asy
     modern.$.session.surfaces = async () => ["vscode", "mobile"]
     await load({ inbox }).fire(modern.$, "session.state", { status: "idle" })
     assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-new.json"), "utf8")).surface, "vscode")
+    const older = fake({ id: "s-old", surface: "terminal" }) // no surfaces(): the older surface() answers
+    await load({ inbox }).fire(older.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-old.json"), "utf8")).surface, "terminal")
+    const failing = fake({ id: "s-fail", surface: "desktop" }) // surfaces() fails: surface() still answers
+    failing.$.session.surfaces = async () => {
+      throw new Error("not here")
+    }
+    await load({ inbox }).fire(failing.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-fail.json"), "utf8")).surface, "desktop")
+    const odd = fake({ id: "s-odd", surface: "vscode" }) // an answer that is no list: surface() instead
+    odd.$.session.surfaces = async () => "terminal"
+    await load({ inbox }).fire(odd.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-odd.json"), "utf8")).surface, "vscode")
+    const none = fake({ id: "s-none" }) // nothing draws: an empty list, no surface
+    none.$.session.surfaces = async () => []
+    await load({ inbox }).fire(none.$, "session.state", { status: "idle" })
+    assert.equal(JSON.parse(await readFile(join(inbox, "mod", "s-none.json"), "utf8")).surface, null)
     const bare = fake({ id: "s-bare" })
     delete bare.$.session.surface
     await load({ inbox }).fire(bare.$, "session.state", { status: "idle" })

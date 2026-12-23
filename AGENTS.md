@@ -22,7 +22,9 @@ uv run pytest -q                          # tests with branch coverage (fails un
 uv run ruff check . && uv run ruff format --check .
 node --test "companion/test/*.test.mjs"   # the companion mod's tests (Node.js 22+)
 # Claude Code's own check of the mod (its static rules; docs/development.md), in a temporary HOME, the version test.yml pins:
-tmp="$(mktemp -d)"; HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude" npx -y "@anthropic-ai/claude-code@<pinned>" plugin validate ./companion
+tmp="$(mktemp -d)"; export HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude"
+npx -y "@anthropic-ai/claude-code@<pinned>" plugin validate ./companion   # the mod
+npx -y "@anthropic-ai/claude-code@<pinned>" plugin validate .             # the marketplace
 uv run python cli.py --simulator waiting status   # the command line on a simulated inbox
 uv run python scripts/make_images.py      # after changing adapters/render (static/img)
 uv run python scripts/screenshots.py      # regenerate docs/images
