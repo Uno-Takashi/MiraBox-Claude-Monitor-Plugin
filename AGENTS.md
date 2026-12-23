@@ -59,7 +59,8 @@ domain  <-  application  <-  adapters  <-  composition roots
   - `inbox/files.py` - `FileInbox`: reads `<inbox>/statusline/*.json` and `<inbox>/mod/*.json` (size-capped, parsed
     again only when changed, a broken file keeps its last reading), deletes files older than a day.
   - `bridge/` - `scripts` (the status line bridges `bridge.sh` and `bridge.ps1`), `installer` (plan, show the change,
-    apply: back up `settings.json`, chain the existing status line, uninstall restores it).
+    apply: back up `settings.json`, chain the existing status line, uninstall restores it), `devcontainer` (the link
+    `<config>/claude-monitor/inbox` to the inbox that a dev container mounts, and the lines a project needs).
   - `system/` - `clock` (`SystemClock`), `paths` (the inbox per OS, `CLAUDE_MONITOR_INBOX`, the Claude Code
     configuration folder, WSL's view of the Windows inbox through `cmd.exe` and `wslpath`).
   - `simulator/` - named scenarios (`normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-configured`)
@@ -70,7 +71,8 @@ domain  <-  application  <-  adapters  <-  composition roots
   - `streamdock/` - `runtime/` (WebSocket, dispatch, `Action`, `Timer`, `Logger`; derived from the MiraboxSpace SDK),
     `actions/` (`UsageKnob`, `UsageKey`, `SessionsKey`; `action_factory(monitor)`), `presenter` (Snapshot ->
     pictures, the property inspector's status).
-  - `cli/` - `claude-monitor` (`status`, `inbox`, `mod`, `bridge show|install|uninstall`), a second composition root.
+  - `cli/` - `claude-monitor` (`status`, `inbox`, `mod`, `bridge show|install|uninstall`,
+    `devcontainer show|link|unlink`), a second composition root.
 - Composition roots: `claude_monitor/sources.py` (the real inbox or a scenario from `CLAUDE_MONITOR_SIMULATOR`),
   `main.py` (the plugin), `adapters/cli/app.py`. The root `main.py` and `cli.py` only put `src` on the path.
 - `com.unotakashi.claudemonitor.sdPlugin/`: manifest, property inspector (`usage.html`, `sessions.html`, `pi.js`
@@ -127,7 +129,12 @@ domain  <-  application  <-  adapters  <-  composition roots
   reports from there. The desktop app's WSL sessions ran no status line command either (2.1.355). The desktop app
   does not bring plugins installed on Windows into its WSL sessions, but Claude Code in WSL loads a mod installed in
   WSL's own `~/.claude` (verified offline with the desktop's WSL-session environment): WSL needs its own install.
-  Dev containers see no `/mnt/c`, so their sessions cannot reach the inbox.
+  Dev containers see no `/mnt/c`: a project mounts the link `claude-monitor devcontainer link` makes
+  (`~/.claude/claude-monitor/inbox`, the same path on every machine) at `/mnt/claude-monitor-inbox` and sets
+  `CLAUDE_MONITOR_INBOX` there; the mod in the container (from the mounted `~/.claude`) then writes through it. Docker
+  follows the link; a link to a missing folder stops the container from starting, so `link` creates the inbox. The
+  host's status line command names host paths: only the mod reports from a container. In this repository's own dev
+  container `CLAUDE_MONITOR_INBOX` is that mount, so tests must keep setting temporary inboxes.
 - Claude Code writes old figures again (the status line's `refreshInterval`, mode toggles; the mod on a state
   change): never decide what is current by a write time. `Reading.captured_at` is the figures' measure time (the inbox
   keeps it while a status line's figures do not change; the mod writes `measured_at`), `written_at` the write time;

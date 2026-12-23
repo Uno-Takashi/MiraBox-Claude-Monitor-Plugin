@@ -6,11 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Dev containers: `claude-monitor devcontainer link` makes `~/.claude/claude-monitor/inbox` a link to the plugin's
+  inbox (in WSL the Windows one), and `claude-monitor devcontainer show` prints the lines a project's
+  `devcontainer.json` needs to mount it at `/mnt/claude-monitor-inbox` and set `CLAUDE_MONITOR_INBOX`, so the companion
+  mod reports from Claude Code sessions in the container (`unlink` removes the link). The status line does not report
+  from a container's terminal. This repository's own dev container mounts the inbox.
+
 ### Changed
 
 - WSL: the documentation and `claude-monitor mod` now say that the desktop app's WSL sessions run the mod when it is
   installed inside WSL (with WSL's own Claude Code), and that they run no status line command. Checked with Claude
-  Code 2.1.355 against a local stand-in for the API; dev containers, which do not see `/mnt/c`, are not supported.
+  Code 2.1.355 against a local stand-in for the API.
 
 ## [0.1.0] - 2026-12-22
 

@@ -30,10 +30,12 @@ Never point a test or a manual try at the real `~/.claude`: use `--config-dir` a
 ### Dev Container
 
 `.devcontainer/` sets up the same environment in a container (uv, Python, Node.js, gh, Claude Code, rtk), with the
-host's `~/.claude` and `~/.config/gh` mounted so Claude Code and gh stay signed in. It sets
-`CLAUDE_MONITOR_SIMULATOR=normal` and a container-local `CLAUDE_MONITOR_INBOX`: the plugin and the command line show
-the simulated inbox there. Careful: `~/.claude` in the container is the host's configuration, so try the bridge
-installer only with `--config-dir` on a temporary folder.
+host's `~/.claude` and `~/.config/gh` mounted so Claude Code and gh stay signed in. It also mounts
+`~/.claude/claude-monitor/inbox` at `/mnt/claude-monitor-inbox` and sets `CLAUDE_MONITOR_INBOX` to it, so the
+companion mod in the container's Claude Code sessions reports to the plugin: after `claude-monitor devcontainer link`
+on the host that is the real inbox, without it an empty folder. `CLAUDE_MONITOR_SIMULATOR=normal` keeps the plugin and
+the command line on the simulated inbox. Careful: `~/.claude` in the container is the host's configuration, so try
+the bridge installer and the link only with `--config-dir` (and `--inbox`) on temporary folders.
 
 ### Maintenance and releases
 

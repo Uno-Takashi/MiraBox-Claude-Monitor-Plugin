@@ -6,7 +6,8 @@ Needs no Claude Code, no Claude account and no network. Fails if the binary does
 module, or an exit code is wrong. Every folder it uses is temporary: the bridge is installed into, shown from and
 removed from a temporary Claude Code configuration folder (`--config-dir`, and CLAUDE_CONFIG_DIR points there too),
 never the real ~/.claude, and the inbox is a temporary folder (`--inbox`, CLAUDE_MONITOR_INBOX). A status line the
-person already had is kept by the install and put back by the uninstall: both are checked.
+person already had is kept by the install and put back by the uninstall: both are checked. The link for dev containers
+is made and removed in the same temporary folders (not on Windows, where a link to a folder may need a privilege).
 """
 
 from __future__ import annotations
@@ -71,7 +72,13 @@ def smoke(exe: Path, tmp: Path, version: str) -> int:
         ("bridge uninstall --yes", run("bridge", "uninstall", *where, "--yes"), 0),
         ("inbox (CLAUDE_MONITOR_INBOX)", run("inbox", CLAUDE_MONITOR_INBOX=str(inbox)), 0),
         ("mod", run("mod", CLAUDE_MONITOR_INBOX=str(inbox)), 0),
+        ("devcontainer show", run("devcontainer", "show", *where), 0),
     ]
+    if sys.platform != "win32":  # a symbolic link to a folder may need a privilege on Windows
+        checks += [
+            ("devcontainer link --yes", run("devcontainer", "link", *where, "--inbox", str(inbox), "--yes"), 0),
+            ("devcontainer unlink --yes", run("devcontainer", "unlink", *where, "--yes"), 0),
+        ]
     failed = False
     for name, result, want in checks:
         ok = result.returncode == want
@@ -98,6 +105,11 @@ def smoke(exe: Path, tmp: Path, version: str) -> int:
     assert not (config / "claude-monitor").exists() and list(config.glob("settings.json.claude-monitor-*.bak"))
     assert out["inbox (CLAUDE_MONITOR_INBOX)"].strip() == str(inbox)
     assert "claude plugin marketplace add" in out["mod"] and str(inbox) in out["mod"]
+    want = "start from WSL" if sys.platform == "win32" else "target=/mnt/claude-monitor-inbox"
+    assert want in out["devcontainer show"], out["devcontainer show"]
+    if "devcontainer link --yes" in out:
+        assert "Done." in out["devcontainer link --yes"] and "Removed." in out["devcontainer unlink --yes"]
+        assert not (config / "claude-monitor").exists() and inbox.is_dir()
     print("command line smoke test: OK")
     return 0
 
