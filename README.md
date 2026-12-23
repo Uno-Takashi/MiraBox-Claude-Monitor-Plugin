@@ -39,6 +39,8 @@ mod, and uses no Anthropic logo.
   - **Claude Code in a terminal** (Windows, WSL, macOS, Linux): the status line bridge, or the mod.
   - **The VS Code extension and the desktop app's Code tab**: the mod (they do not run status line commands). For
     the desktop app's **WSL sessions**, install the mod inside WSL.
+  - **Dev containers** (VS Code, started from WSL, macOS or Linux): the mod, once the project's container mounts the
+    inbox (below).
   - **The desktop app's chat, claude.ai, the mobile app**: their use counts toward the same plan windows, and shows
     up with the next Claude Code reading.
 - **No network, no credentials**: the plugin never reads your Claude sign-in, API keys or cookies, and sends
@@ -60,7 +62,8 @@ mod, and uses no Anthropic logo.
 - The status line bridge needs a POSIX shell (Linux, WSL, macOS, Git Bash) or Windows PowerShell 5.1 (Windows).
 - The mod needs a Claude Code version with mods (2.1.287 or later in the terminal; the VS Code extension 2.1.299 or
   later). The desktop app does not bring plugins installed on Windows into its WSL sessions: for those, install the
-  mod inside WSL (below). Its SSH sessions are not supported (the remote machine cannot reach the inbox).
+  mod inside WSL (below). Its SSH sessions are not supported (the remote machine cannot reach the inbox). A dev
+  container reaches the inbox only through a mount (below).
 
 ## Install
 
@@ -119,10 +122,36 @@ option empty. The desktop app's WSL sessions run no status line command, so ther
 Claude Code in WSL only through the desktop app, `claude` may not be on the path in WSL: install Claude Code in WSL
 to run the two commands. Sessions that were already open load the mod after `/reload-plugins` or a restart.
 
+**Dev containers** (VS Code's "Reopen in Container", started from WSL, macOS or Linux): a container does not see the
+inbox (in WSL it is the Windows folder under `/mnt/c`). When the project's container mounts your `~/.claude`, the mod
+installed there runs inside it too; let the container mount the inbox as well:
+
+1. Where the containers start (in WSL, not inside a container), once: `claude-monitor devcontainer link`. It shows
+   the change, asks, and makes `~/.claude/claude-monitor/inbox` a symbolic link to the inbox the mod uses there: a
+   path that reads the same on every machine, so a project can name it.
+2. In each project's `.devcontainer/devcontainer.json`, add the lines `claude-monitor devcontainer show` prints
+   (merged into an `initializeCommand`, `mounts` or `containerEnv` the file already has), then rebuild the
+   container:
+
+   ```jsonc
+   "initializeCommand": "mkdir -p \"${localEnv:HOME}/.claude/claude-monitor/inbox\"",
+   "mounts": ["source=${localEnv:HOME}/.claude/claude-monitor/inbox,target=/mnt/claude-monitor-inbox,type=bind"],
+   "containerEnv": {"CLAUDE_MONITOR_INBOX": "/mnt/claude-monitor-inbox"}
+   ```
+
+Docker mounts the folder the link points at; the mod in the container writes there because `CLAUDE_MONITOR_INBOX`
+wins over the host's `bridge.json`, so keep the mod's inbox option empty (it would win over both). The
+`initializeCommand` keeps the container starting for people without the link: they get an empty folder. The container
+sees the inbox folder only, not the rest of the drive; it can read the readings there (status line files hold working
+folders and session names) and could write some, which adds little to a mounted `~/.claude`. Only the mod reports from
+a container: the status line command installed on the host names the host's home folder, which the container does not
+have, so a terminal in the container shows no status line.
+
 Update: quit Stream Dock, replace the plugin folder, start Stream Dock; `claude plugin update streamdock-usage-bridge@claude-monitor-unofficial` updates the mod.
 
-Uninstall: `claude-monitor bridge uninstall`, `claude plugin uninstall streamdock-usage-bridge`, quit Stream Dock,
-delete the `com.unotakashi.claudemonitor.sdPlugin` folder and the inbox folder, start Stream Dock.
+Uninstall: `claude-monitor devcontainer unlink` (if you made the link: a link to a deleted inbox stops dev containers
+that mount it from starting), `claude-monitor bridge uninstall`, `claude plugin uninstall streamdock-usage-bridge`,
+quit Stream Dock, delete the `com.unotakashi.claudemonitor.sdPlugin` folder and the inbox folder, start Stream Dock.
 
 ## Usage
 
@@ -175,6 +204,7 @@ claude-monitor status [--inbox DIR] [--json]    # what the plugin would show now
 claude-monitor inbox                            # the folder the bridges here write to
 claude-monitor mod                              # how to install the companion mod
 claude-monitor bridge show|install|uninstall [--config-dir DIR] [--yes]
+claude-monitor devcontainer show|link|unlink [--config-dir DIR] [--yes]   # let dev containers reach the inbox
 claude-monitor --simulator waiting status       # try it without Claude Code (also CLAUDE_MONITOR_SIMULATOR)
 ```
 
@@ -190,7 +220,8 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 | "NO DATA" for the 5-hour window | Claude Code reports the windows only for Pro, Max and Ultra plans and only after its first answer in a session; a window that has reset waits for the next reading. |
 | The VS Code extension or the desktop app does not update the knob | They do not run status line commands: install the companion mod. |
 | Claude Code in WSL updates nothing | The bridge must write into the Windows inbox: reinstall with `claude-monitor bridge install` from inside WSL (it finds `/mnt/c/...`), or set the mod's inbox to what `claude-monitor mod` prints. The mod must be installed inside WSL (a mod installed on Windows does not run there), and the desktop app's WSL sessions report only through the mod. |
-| Claude Code in a dev container updates nothing | A container does not see the Windows inbox under `/mnt/c`, so its sessions write nothing there (not supported). |
+| Claude Code in a dev container updates nothing | The container must mount the inbox: run `claude-monitor devcontainer link` where the containers start (in WSL), add the lines `claude-monitor devcontainer show` prints to the project's `devcontainer.json`, rebuild the container, and keep the mod's inbox option empty. The container must also mount the `~/.claude` where the mod is installed. Only the mod reports from there: the status line command names the host's home folder. |
+| A dev container does not start: `mkdir: cannot create directory '.../claude-monitor/inbox': File exists` | The link points at an inbox that is gone: `claude-monitor devcontainer link` makes the inbox again, `claude-monitor devcontainer unlink` removes the link. |
 | The sessions key says "NO DATA" | It needs the companion mod. |
 | The mod is installed but writes nothing | Claude Code shows no error when it refuses a mod's code. Start it once with `claude --debug` and look in the debug log for a line with `streamdock-usage-bridge` and `did not load`; if there is one, update the mod (`claude plugin update streamdock-usage-bridge@claude-monitor-unofficial`) or report the line in an issue. |
 | Your own status line broke | `claude-monitor bridge uninstall` restores it, and every change left a `settings.json.claude-monitor-<time>.bak`. Under Windows PowerShell (no Git Bash), non-ASCII text passed on to your command may be changed by PowerShell's pipe. |
@@ -208,6 +239,10 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
   line commands write the inbox when given status line input. Not tried yet: the status line in a live terminal
   session, the VS Code extension, and macOS. Whether the desktop app's Code tab runs status line commands is not
   documented; its WSL sessions ran none here.
+- Dev containers, partly. Checked offline on Windows 11 with Docker Desktop (2026-12-24): Docker follows the link to
+  a folder on the Windows drive, and Claude Code 2.1.353 in a throwaway container of a VS Code dev container image,
+  with a `~/.claude` installed under another home folder mounted, loaded the mod and wrote its record through the
+  mount. Not tried yet: a VS Code session in a rebuilt dev container, Docker Engine without Docker Desktop, and macOS.
 
 ## Safety and privacy
 

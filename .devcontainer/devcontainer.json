@@ -8,10 +8,14 @@
   // Careful: ~/.claude here is the host's Claude Code configuration. `claude-monitor bridge install` without
   // --config-dir would change the host's settings.json (it shows the change and asks first); try the bridge with
   // --config-dir on a temporary folder instead.
-  "initializeCommand": "mkdir -p \"${localEnv:HOME}/.claude\" \"${localEnv:HOME}/.config/gh\"",
+  // ~/.claude/claude-monitor/inbox is the link `claude-monitor devcontainer link` makes on the host to the plugin's
+  // inbox (in WSL the Windows one): mounted at /mnt/claude-monitor-inbox, it lets Claude Code here report to the
+  // plugin through the companion mod (CLAUDE_MONITOR_INBOX below). Without the link it is an empty folder.
+  "initializeCommand": "mkdir -p \"${localEnv:HOME}/.claude\" \"${localEnv:HOME}/.config/gh\" \"${localEnv:HOME}/.claude/claude-monitor/inbox\"",
   "mounts": [
     "source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind,consistency=cached",
     "source=${localEnv:HOME}/.config/gh,target=/home/vscode/.config/gh,type=bind,consistency=cached",
+    "source=${localEnv:HOME}/.claude/claude-monitor/inbox,target=/mnt/claude-monitor-inbox,type=bind",
     // Keep uv's cache between rebuilds.
     "source=claude-monitor-uv-cache,target=/home/vscode/.cache/uv,type=volume"
   ],
@@ -60,12 +64,13 @@
     // The uv cache volume and the workspace are different file systems: no hard links.
     "UV_LINK_MODE": "copy",
     "PYTHONDONTWRITEBYTECODE": "1",
-    // No real usage readings here: the plugin and the command line show the simulated inbox (scenarios in
+    // The plugin and the command line show the simulated inbox here (scenarios in
     // src/claude_monitor/adapters/simulator/scenarios.py). Set it to off to read the inbox below.
     "CLAUDE_MONITOR_SIMULATOR": "normal",
-    // The container's own inbox. Without it, the bridges would look for the Windows plugin's inbox through cmd.exe
-    // (a container on WSL 2 reports a WSL kernel), which is not there.
-    "CLAUDE_MONITOR_INBOX": "/home/vscode/.local/state/claude-monitor-streamdock/inbox"
+    // The plugin's inbox, mounted above: the companion mod writes there (this wins over the inbox in the host's
+    // bridge.json, a /mnt/c path that a container does not see), and without it the bridges would look for the
+    // Windows inbox through cmd.exe (a container on WSL 2 reports a WSL kernel), which is not there.
+    "CLAUDE_MONITOR_INBOX": "/mnt/claude-monitor-inbox"
   },
 
   "customizations": {

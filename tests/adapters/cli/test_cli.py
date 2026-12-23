@@ -199,3 +199,63 @@ def test_the_backup_actually_written_is_named(tmp_path, monkeypatch):
     assert code == code2 == 0
     assert "Backup written:" in first and first.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000.bak")
     assert second.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000-2.bak")
+
+
+def test_devcontainer_show_link_and_unlink(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude"))
+    link = tmp_path / ".claude" / "claude-monitor" / "inbox"
+    code, out, _ = run("devcontainer", "show")
+    assert code == 0 and f"Link for dev containers: {link}" in out and "not made yet" in out
+    assert '"mounts": ["source=${localEnv:HOME}/.claude/claude-monitor/inbox,target=/mnt/claude-monitor-inbox' in out
+    assert '"containerEnv": {"CLAUDE_MONITOR_INBOX": "/mnt/claude-monitor-inbox"}' in out
+    code, out, _ = run("devcontainer", "link", answer="n")
+    assert code == app.EXIT_NOT_CONFIRMED and "Nothing was changed." in out and not link.is_symlink()
+    code, out, _ = run("devcontainer", "link", answer="y")
+    assert code == 0 and "not affiliated" in out and "Rebuild the dev containers" in out
+    assert link.resolve() == (tmp_path / "inbox").resolve()
+    code, out, _ = run("devcontainer", "link")
+    assert code == 0 and "Nothing to change." in out
+    code, out, _ = run("devcontainer", "show")
+    assert f"points at the inbox {tmp_path / 'inbox'}" in out
+    code, out, _ = run("devcontainer", "unlink", "--yes")
+    assert code == 0 and "Removed." in out and not link.is_symlink() and (tmp_path / "inbox").is_dir()
+    code, out, _ = run("devcontainer", "unlink")
+    assert code == 0 and "No link for dev containers" in out and "Nothing to change." in out
+
+
+def test_devcontainer_show_names_what_is_wrong(tmp_path):
+    link = tmp_path / "claude-config" / "claude-monitor" / "inbox"
+    link.parent.mkdir(parents=True)
+    link.symlink_to(tmp_path / "gone", target_is_directory=True)
+    assert "which does not exist: a container that mounts it does not start" in run("devcontainer", "show")[1]
+    link.unlink()
+    link.mkdir()
+    assert "a plain folder" in run("devcontainer", "show")[1]
+    link.rmdir()
+    link.write_text("x", encoding="utf-8")
+    out = run("devcontainer", "show")[1]
+    assert "something else is there" in out and f"source={link.as_posix()},target=" in out
+
+
+def test_devcontainer_link_finds_the_inbox_the_mod_uses(tmp_path, monkeypatch):
+    config = tmp_path / "claude-config"
+    link = config / "claude-monitor" / "inbox"
+    assert run("devcontainer", "link", "--inbox", str(tmp_path / "given"), "--yes")[0] == 0
+    assert link.resolve() == (tmp_path / "given").resolve()
+    monkeypatch.delenv("CLAUDE_MONITOR_INBOX")
+    monkeypatch.setattr(app.paths, "bridge_inbox", lambda: tmp_path / "system")  # what WSL finds through /mnt/c
+    assert run("devcontainer", "link", "--yes")[0] == 0 and link.resolve() == (tmp_path / "system").resolve()
+    recorded = tmp_path / "recorded"
+    (config / "claude-monitor" / "bridge.json").write_text(json.dumps({"inbox": str(recorded)}), encoding="utf-8")
+    assert run("devcontainer", "link", "--yes")[0] == 0 and link.resolve() == recorded.resolve()
+
+
+def test_devcontainer_link_refuses_the_path_inside_a_container(monkeypatch):
+    monkeypatch.setenv("CLAUDE_MONITOR_INBOX", "/mnt/claude-monitor-inbox")
+    code, _, err = run("devcontainer", "link", "--yes")
+    assert code == app.EXIT_ERROR and "not in a container" in err
+
+
+def test_the_mod_command_points_at_dev_containers():
+    assert "claude-monitor devcontainer show" in run("mod")[1]

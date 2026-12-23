@@ -7,6 +7,9 @@ of the status line bridge (which asks before it changes anything).
     claude-monitor bridge install [--config-dir DIR] [--inbox DIR] [--shell posix|powershell] [--yes]
     claude-monitor bridge uninstall [--config-dir DIR] [--yes]
     claude-monitor mod                                  how to install the companion Claude Code mod
+    claude-monitor devcontainer show [--config-dir DIR] the link for dev containers, and the lines a project needs
+    claude-monitor devcontainer link [--config-dir DIR] [--inbox DIR] [--yes]
+    claude-monitor devcontainer unlink [--config-dir DIR] [--yes]
     claude-monitor --version
 
 `--simulator SCENARIO` (or CLAUDE_MONITOR_SIMULATOR) makes `status` read a simulated inbox.
@@ -31,7 +34,7 @@ from ...application.snapshot import Snapshot
 from ...domain import meters, text
 from ...domain.readings import FIVE_HOUR, SEVEN_DAY
 from ...sources import SIMULATOR_VARIABLE, SimulatorSetting, default_inbox, scenario_from
-from ..bridge import installer
+from ..bridge import devcontainer, installer
 from ..inbox.files import FileInbox
 from ..simulator.scenarios import SCENARIOS
 from ..system import paths
@@ -164,6 +167,21 @@ def build_parser() -> argparse.ArgumentParser:
                 help="posix (sh; on Windows when Git Bash is installed) or powershell (Windows without Git Bash)",
             )
     sub.add_parser("mod", help="how to install the companion Claude Code mod")
+    container = sub.add_parser("devcontainer", help="let Claude Code in dev containers reach the inbox")
+    steps = container.add_subparsers(dest="action", required=True)
+    for name, text_ in (
+        ("show", "the link and the lines a project's devcontainer.json needs"),
+        ("link", "make the link (run it where the containers start: WSL, macOS, Linux)"),
+        ("unlink", "remove the link"),
+    ):
+        p = steps.add_parser(name, help=text_)
+        p.add_argument(
+            "--config-dir", help="Claude Code's configuration folder (default: CLAUDE_CONFIG_DIR or ~/.claude)"
+        )
+        if name != "show":
+            p.add_argument("--yes", action="store_true", help="do not ask")
+        if name == "link":
+            p.add_argument("--inbox", help="the inbox to link to (default: the one the bridges and the mod here use)")
     return parser
 
 
@@ -190,6 +208,8 @@ def main(
             return 0
         if args.command == "mod":
             return _mod(out)
+        if args.command == "devcontainer":
+            return _devcontainer(args, out, answer, interactive)
         return _bridge(args, out, answer, interactive)
     except SimulatorSetting as e:
         print(f"{PROG}: {e}", file=err)
@@ -228,8 +248,69 @@ def _mod(out: TextIO) -> int:
         "When Claude Code asks for the inbox folder (or later in /config), give:",
         f"  {inbox}",
         "Leave it empty to use the folder from `claude-monitor bridge install`, or %LOCALAPPDATA% on Windows.",
+        "Dev containers do not see this folder: `claude-monitor devcontainer show` says how they can.",
     ]
     print("\n".join(lines), file=out)
+    return 0
+
+
+def _inbox_for_link(args: argparse.Namespace, config: Path) -> Path:
+    """The inbox given, else the one the mod here writes to: CLAUDE_MONITOR_INBOX, the inbox `bridge.json` records,
+    else this system's (in WSL the Windows plugin's)."""
+    if args.inbox:
+        return _full(args.inbox)
+    if os.environ.get(paths.INBOX_VARIABLE):
+        return paths.absolute(os.environ[paths.INBOX_VARIABLE])
+    recorded = (installer.load_state(config) or {}).get("inbox")
+    if isinstance(recorded, str) and os.path.isabs(recorded):
+        return Path(recorded)
+    return paths.bridge_inbox()
+
+
+def _link_state(st: devcontainer.LinkStatus) -> str:
+    if st.working:
+        return f"points at the inbox {st.target}"
+    if st.kind == "link":
+        return (
+            f"points at {st.target}, which does not exist: a container that mounts it does not start."
+            " Run `claude-monitor devcontainer link` again, or `unlink`."
+        )
+    if st.kind == "missing":
+        return "not made yet: run `claude-monitor devcontainer link` here (in WSL, not in a container)."
+    if st.kind == "folder":
+        return "a plain folder (made by a dev container before the link): `claude-monitor devcontainer link` swaps it."
+    return "something else is there: move it away, then run `claude-monitor devcontainer link`."
+
+
+def _devcontainer(args: argparse.Namespace, out: TextIO, answer: Callable[[str], str], interactive: bool) -> int:
+    config = _full(args.config_dir) if args.config_dir else paths.claude_config_dir()
+    if args.action == "show":
+        st = devcontainer.inspect_link(config)
+        print(f"Link for dev containers: {st.path}", file=out)
+        print(f"  {_link_state(st)}", file=out)
+        print("Add to each project's .devcontainer/devcontainer.json (merge with its own), then rebuild:", file=out)
+        for line in devcontainer.snippet(config, Path.home()):
+            print(f"  {line}", file=out)
+        print("Keep the mod's inbox option empty: it would win over CLAUDE_MONITOR_INBOX.", file=out)
+        return 0
+    plan: devcontainer.LinkPlan | devcontainer.UnlinkPlan
+    if args.action == "link":
+        plan = devcontainer.plan_link(config, _inbox_for_link(args, config))
+    else:
+        plan = devcontainer.plan_unlink(config)
+    if not plan.changes_anything:
+        for line in plan.describe():
+            print(line, file=out)
+        print("Nothing to change.", file=out)
+        return 0
+    print(NOTICE, file=out)
+    for line in plan.describe():
+        print(line, file=out)
+    if not _confirm(answer, out, args.yes, interactive):
+        print("Nothing was changed.", file=out)
+        return EXIT_NOT_CONFIRMED
+    plan.apply()
+    print("Done. Rebuild the dev containers that mount it." if args.action == "link" else "Removed.", file=out)
     return 0
 
 

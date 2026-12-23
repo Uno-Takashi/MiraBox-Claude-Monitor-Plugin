@@ -28,6 +28,7 @@ The plugin's own folder for incoming readings:
 | macOS | `~/Library/Application Support/ClaudeMonitorStreamDock/inbox` |
 | Linux (command line only) | `$XDG_STATE_HOME/claude-monitor-streamdock/inbox` (`~/.local/state/...`; a relative `XDG_STATE_HOME` is ignored, as the XDG specification says) |
 | WSL (bridges) | the Windows inbox through `/mnt/c/Users/<you>/AppData/Local/ClaudeMonitorStreamDock/inbox`, found with `cmd.exe /d /c echo %LOCALAPPDATA%` and `wslpath -u` |
+| dev container (the mod) | `/mnt/claude-monitor-inbox`, set as `CLAUDE_MONITOR_INBOX` in the container: a bind mount of `<config>/claude-monitor/inbox`, the link `claude-monitor devcontainer link` makes, where the containers start, to the inbox of that system (below) |
 | anywhere | `CLAUDE_MONITOR_INBOX` overrides the folder; every inbox is made absolute |
 
 Layout and handling (`adapters/inbox/files.py`):
@@ -99,9 +100,9 @@ The mod hooks only `session.start`, `session.measure`, `session.state` and `sess
 unchanged (also when its own work fails), writes one record at a time, and never reads prompts, messages, tool calls
 or project files. A `/clear` or a resume goes on under a new session id without a new `session.start`: the mod sees
 the new id at the next event and starts a fresh record for it (the old one stays `ended`). Its inbox:
-the `inbox` option (`userConfig`), else `CLAUDE_MONITOR_INBOX`, else `inbox` in
-`<CLAUDE_CONFIG_DIR or ~/.claude>/claude-monitor/bridge.json`, else `%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`;
-without one it writes nothing. Only an absolute path is used: `/...` on Linux, macOS and in WSL (a pasted Windows path
+the `inbox` option (`userConfig`), else `CLAUDE_MONITOR_INBOX` (a dev container sets it to its mount of the inbox),
+else `inbox` in `<CLAUDE_CONFIG_DIR or ~/.claude>/claude-monitor/bridge.json`, else
+`%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`; without one it writes nothing. Only an absolute path is used: `/...` on Linux, macOS and in WSL (a pasted Windows path
 is no path there), `X:\...` or `X:/...` on Windows; a network or device path (`\\server\share`, `//server`,
 `\\?\`, `\\.\`) is not used either, as Claude Code's file calls refuse network locations. Claude Code resolves a relative path under the
 session's working folder, so `~/...` or `%LOCALAPPDATA%\...` would create folders inside the project; such a value is
@@ -153,6 +154,42 @@ The commands:
   refused (PowerShell would pass the input to its first part only): put it into a script file first. Paths with `"`,
   `` ` ``, `$` or line breaks are refused. `--shell posix|powershell` overrides the choice.
 
+## The link for dev containers
+
+A dev container does not see the inbox: in WSL it is the Windows folder under `/mnt/c`, and its path names the
+Windows user, so a project's `devcontainer.json` cannot mount it by name. When the container mounts the host's
+`~/.claude`, the mod installed there runs in the container (Claude Code finds the plugin's cache under the
+container's home, although `installed_plugins.json` records the host's path), reads the host's `bridge.json`, and
+cannot write to the `/mnt/c` inbox it names.
+
+`claude-monitor devcontainer link` (run where the containers start: WSL, macOS or Linux) makes
+`<config>/claude-monitor/inbox` a symbolic link to the inbox: `--inbox`, else `CLAUDE_MONITOR_INBOX`, else the inbox
+in `bridge.json`, else this system's (in WSL the Windows plugin's). It shows the change and asks first, creates the
+inbox folder when it is missing (a link to nothing would stop the containers from starting), replaces an old link,
+and replaces a plain folder at that place only when it is empty or holds nothing but inbox files (`mod/*.json`,
+`statusline/*.json`, `*.tmp`) that a container wrote before the link existed. It refuses
+`/mnt/claude-monitor-inbox` (run inside a container) and a target inside the link. `unlink` deletes only the link
+(and the `claude-monitor` folder if that leaves it empty); `show` prints its state and the lines a project needs:
+
+```jsonc
+"initializeCommand": "mkdir -p \"${localEnv:HOME}/.claude/claude-monitor/inbox\"",
+"mounts": ["source=${localEnv:HOME}/.claude/claude-monitor/inbox,target=/mnt/claude-monitor-inbox,type=bind"],
+"containerEnv": {"CLAUDE_MONITOR_INBOX": "/mnt/claude-monitor-inbox"}
+```
+
+- Docker mounts the folder a link points at (checked with Docker Desktop on WSL, a link to a folder on the Windows
+  drive; the container's user could write there).
+- A missing bind source is created as an empty folder owned by root (Docker Desktop) or refused (Docker Engine), and
+  a link to a missing folder stops the container from starting. The `initializeCommand` makes the folder for people
+  without the link, so the container starts; with a link to a deleted inbox the `mkdir` fails (`File exists`):
+  `link` again or `unlink`.
+- The mount gives the container the inbox folder only: it can read the readings of every environment (status line
+  files hold working folders and session names) and could write readings of its own. A mounted `~/.claude` already
+  gives it far more (Claude Code's sign-in, transcripts).
+- The mod's `inbox` option, stored in the shared `settings.json`, wins over `CLAUDE_MONITOR_INBOX`: keep it empty.
+- The status line command installed on the host names the host's paths, which the container does not have: only
+  the mod reports from a container.
+
 ## Errors and limits
 
 | Condition | What the plugin shows |
@@ -191,6 +228,10 @@ after each turn and when a window moves a whole point. The plugin polls every 2 
   line command, so there only a mod installed inside WSL reports.
 - Verified in live sessions (2026-12-24): the mod in the desktop app's WSL sessions and in a Windows session wrote
   the plan windows, cost, context and state, and the plugin combined them.
+- Verified offline for dev containers (2026-12-24, docs/feasibility.md): with a configuration folder installed under
+  one home folder and mounted at another, Claude Code 2.1.355 (and 2.1.353 in a VS Code dev container image) loads
+  the mod; with the link mounted and `CLAUDE_MONITOR_INBOX` set, its record reached a folder on the Windows drive
+  through Docker Desktop.
 - Not yet verified with the real Claude Code: the status line bridge in a live terminal session, the mod in the VS
-  Code extension and on macOS. Whether the desktop app's Code tab runs
+  Code extension (also in a rebuilt dev container) and on macOS. Whether the desktop app's Code tab runs
   status line commands in local sessions is not documented.

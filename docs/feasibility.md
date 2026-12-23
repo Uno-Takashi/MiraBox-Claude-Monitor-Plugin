@@ -176,7 +176,19 @@ credentials read and no Anthropic endpoint called:
 | Live sessions after installing (new sessions; those already open had not loaded the mod) | the desktop app's WSL sessions (2.1.355) and a Windows session | the mod wrote `mod/<session>.json` with `rate_limits` (five_hour, seven_day; on a Team plan seat), cost, context and state into the Windows inbox; `surface` was null. No status line file. The plugin ran with the usage knob placed on the device |
 | Installing the mod with `claude plugin marketplace add` / `install` | Windows `claude.exe` 2.1.158 (older than mods; it only installs the files); WSL, the desktop app's 2.1.355 build | installed; Claude Code adds `enabledPlugins` and `extraKnownMarketplaces` to the user settings |
 
-Still open: the status line in a live terminal session, and the mod in the VS Code extension.
+Dev containers (2026-12-24, temporary folders and throwaway containers only; nothing of the real configuration was
+changed, and no credentials were read):
+
+| Check | Environment | Result |
+|---|---|---|
+| Which of the developer's dev containers mount the WSL `~/.claude` | WSL, 25 repositories with a `.devcontainer` | 18 bind-mount it at `/home/vscode/.claude`; none mounts the inbox. The containers have no `/mnt/c`; the container user's home is `/home/vscode` (uid 1000) |
+| Bind mounts from WSL, `alpine` | Docker Desktop 4.95 (engine 29.8), WSL integration | a `/mnt/c/...` folder mounts (also at the same path); a symbolic link as the source is followed; uid 1000 writes through it; a missing source is created empty, owned by root; a link to a missing folder stops the container (`file exists`) |
+| The mod with its configuration folder moved to another home folder, as in a container | WSL, Claude Code 2.1.355, temporary HOMEs, a local stand-in for the API | with the marketplace recorded as GitHub (as installed for real), the mod loads from the cache under the new home; `installed_plugins.json` keeps the old path and is not rewritten. A marketplace from a local folder that is gone fails to load (`cache-miss`) |
+| A feature's `mounts` with `${localEnv:HOME}` | devcontainer CLI 0.93, `read-configuration` | expanded (a user-level feature could carry the mount) |
+| The whole path: `claude-monitor devcontainer link` to a folder on the Windows drive, then Claude Code `-p` in a throwaway container of a VS Code dev container image (the configuration folder mounted at `/home/vscode/.claude`, the link at `/mnt/claude-monitor-inbox`, `CLAUDE_MONITOR_INBOX` set; the stand-in inside the container) | Docker Desktop on WSL, Claude Code 2.1.353 in the container | without the mount no record; with it the mod's record in the folder on the Windows drive, read by `claude-monitor status` |
+
+Still open: the status line in a live terminal session, and the mod in the VS Code extension (also in a rebuilt dev
+container).
 
 ## Risks and safety rules
 
@@ -212,6 +224,7 @@ Made by the user on 2026-12-22, from the options this report listed:
 | 5 | Bridge transport for WSL | **Files in a Windows folder** (the plugin's inbox under `%LOCALAPPDATA%`), written through `/mnt/c`; no networking change |
 | 6 | Display name | **"Claude Monitor (Unofficial)"**. Every description says it is unofficial and not affiliated with or endorsed by Anthropic; no Anthropic or Claude logo |
 | 7 | Design | Icon family **geometric**, control-bar layout **A "number and bar"**, usage key face **B "number and bar"**, themes **mono** (default) plus **status** and **accent** (see `docs/design.md`) |
+| 8 | Dev containers (2026-12-24) | **A bind mount per project**: `claude-monitor devcontainer link` makes `~/.claude/claude-monitor/inbox` a link to the inbox; a project's `devcontainer.json` mounts it at `/mnt/claude-monitor-inbox` and sets `CLAUDE_MONITOR_INBOX` there. The mod is unchanged. This repository's dev container does so too. The status line in a container's terminal is documented, not fixed |
 
 Considered and not built, so a later version can revisit them with the user:
 
@@ -223,6 +236,12 @@ Considered and not built, so a later version can revisit them with the user:
 - S8, OpenTelemetry: no plan limits, and it would need networking from WSL.
 - S9, the Admin API: needs an organization admin key with full rights.
 - S10 and S11, the OAuth usage endpoint and claude.ai cookies: rejected under Anthropic's terms.
+- Dev containers, other ways (2026-12-24): the same mount from a published dev container feature in VS Code's
+  `dev.containers.defaultFeatures` (no project changes, but every container gets the inbox, a release must publish
+  the feature, and a synced setting reaches machines without the link); the plugin also reading an inbox in WSL's
+  `~/.claude` over `\\wsl.localhost` (no project changes, but it reverses decision 5, wakes WSL every 2 seconds and
+  the mod would have to guess it runs in a container); a fixed container path in the mod (still needs the mount);
+  mounting all of `/mnt/c` (the whole Windows drive in every container).
 
 ## Open questions
 
@@ -236,4 +255,7 @@ Considered and not built, so a later version can revisit them with the user:
   account id. Show readings per environment, or assume one account?
 - Do the mods API's file writes reach a Windows folder from a WSL-remote VS Code session (`/mnt/c/...`)? (They do
   from Claude Code in WSL in `-p` mode: 2026-12-24.)
-- Dev containers do not see `/mnt/c`: support them (a bind mount of the inbox), or leave them out?
+- ~~Dev containers do not see `/mnt/c`: support them (a bind mount of the inbox), or leave them out?~~ Supported
+  through a bind mount per project (decision 8, 2026-12-24).
+- Dev containers: make the status line command the installer writes portable (the configuration folder and the
+  inbox from the environment), so a terminal in a container reports too?
