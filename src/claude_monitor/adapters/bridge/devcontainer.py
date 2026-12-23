@@ -32,6 +32,11 @@ def link_path(config_dir: Path) -> Path:
     return Path(config_dir) / FOLDER / LINK
 
 
+def _is_link(path: Path) -> bool:
+    """A symbolic link or, on Windows, a junction: both point at another folder."""
+    return path.is_symlink() or path.is_junction()
+
+
 @dataclass(frozen=True)
 class LinkStatus:
     path: Path
@@ -46,8 +51,8 @@ class LinkStatus:
 
 def inspect_link(config_dir: Path) -> LinkStatus:
     path = link_path(config_dir)
-    if path.is_symlink():
-        return LinkStatus(path, "link", os.readlink(path))
+    if _is_link(path):
+        return LinkStatus(path, "link", os.readlink(path).removeprefix("\\\\?\\"))  # Windows answers \\?\C:\...
     if not path.exists():
         return LinkStatus(path, "missing")
     return LinkStatus(path, "folder" if path.is_dir() else "other")
@@ -57,16 +62,13 @@ def _leftovers(folder: Path) -> list[Path] | None:
     """The files of a plain folder at the link's place, when it holds nothing but inbox files (`mod/*.json`,
     `statusline/*.json`, `*.tmp`) that a container wrote and no plugin reads; None when it holds anything else."""
     files = []
-    for path in sorted(folder.rglob("*")):
-        parts = path.relative_to(folder).parts
-        if path.is_symlink() or parts[0] not in _INBOX_FOLDERS or len(parts) > 2:
+    for sub in sorted(folder.iterdir()):  # two levels by hand: never into a link, a junction or anything deeper
+        if _is_link(sub) or sub.name not in _INBOX_FOLDERS or not sub.is_dir():
             return None
-        if len(parts) == 2:
-            if path.is_dir() or path.suffix not in _INBOX_FILES:
+        for path in sorted(sub.iterdir()):
+            if _is_link(path) or path.is_dir() or path.suffix not in _INBOX_FILES:
                 return None
             files.append(path)
-        elif not path.is_dir():
-            return None
     return files
 
 
@@ -118,7 +120,11 @@ class LinkPlan:
         temporary = self.path.with_name(f".{LINK}.{os.getpid()}.tmp")
         temporary.unlink(missing_ok=True)
         os.symlink(self.target, temporary, target_is_directory=True)
-        os.replace(temporary, self.path)  # one step, also over an old link
+        try:
+            os.replace(temporary, self.path)  # one step, also over an old link
+        except PermissionError:  # Windows does not replace a link to a folder: remove the old one first
+            self.path.unlink()
+            os.replace(temporary, self.path)
 
 
 def plan_link(config_dir: Path, inbox: Path) -> LinkPlan:

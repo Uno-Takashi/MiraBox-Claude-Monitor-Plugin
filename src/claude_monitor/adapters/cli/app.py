@@ -258,10 +258,9 @@ def _mod(out: TextIO) -> int:
 def _inbox_for_link(args: argparse.Namespace, config: Path) -> Path:
     """The inbox given, else the one the mod here writes to: CLAUDE_MONITOR_INBOX, the inbox `bridge.json` records,
     else this system's (in WSL the Windows plugin's)."""
-    if args.inbox:
-        return _full(args.inbox)
-    if os.environ.get(paths.INBOX_VARIABLE):
-        return paths.absolute(os.environ[paths.INBOX_VARIABLE])
+    given = args.inbox or os.environ.get(paths.INBOX_VARIABLE)
+    if given:  # the path inside a container stays as it is, for plan_link to refuse (Windows would make it C:\mnt)
+        return Path(given) if Path(given).as_posix() == devcontainer.CONTAINER_INBOX else _full(given)
     recorded = (installer.load_state(config) or {}).get("inbox")
     if isinstance(recorded, str) and os.path.isabs(recorded):
         return Path(recorded)

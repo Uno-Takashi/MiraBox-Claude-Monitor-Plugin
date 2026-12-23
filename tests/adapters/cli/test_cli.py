@@ -3,23 +3,36 @@
 import io
 import json
 import os
-import sys
 from pathlib import Path
 
 import pytest
 
 from claude_monitor.adapters.cli import app
 from tests.factories import status_line_json
-
-links = pytest.mark.skipif(
-    sys.platform == "win32", reason="the dev container link is made in WSL, on macOS or on Linux"
-)
+from tests.links import folder_links, is_link, make_link  # noqa: F401 - folder_links is a fixture
 
 
-def run(*argv, answer="n", interactive=True):
+def run(*argv, answer="n", interactive=True, platform=None):
     out, err = io.StringIO(), io.StringIO()
-    code = app.main(list(argv), out=out, err=err, answer=lambda prompt: answer, interactive=interactive)
+    code = app.main(
+        list(argv), out=out, err=err, answer=lambda prompt: answer, interactive=interactive, platform=platform
+    )
     return code, out.getvalue(), err.getvalue()
+
+
+def dc(*argv, **kwargs):
+    """`claude-monitor devcontainer ...` as it runs in WSL, on macOS or Linux (on Windows it only points to WSL)."""
+    return run("devcontainer", *argv, platform="linux", **kwargs)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """A home folder of its own (Path.home() reads USERPROFILE on Windows, HOME elsewhere)."""
+    folder = tmp_path / "home"
+    folder.mkdir()
+    monkeypatch.setenv("HOME", str(folder))
+    monkeypatch.setenv("USERPROFILE", str(folder))
+    return folder
 
 
 @pytest.fixture(autouse=True)
@@ -206,63 +219,62 @@ def test_the_backup_actually_written_is_named(tmp_path, monkeypatch):
     assert second.strip().splitlines()[-2].endswith("claude-monitor-20261222-120000-2.bak")
 
 
-@links
-def test_devcontainer_show_link_and_unlink(tmp_path, monkeypatch):
-    monkeypatch.setenv("HOME", str(tmp_path))
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path / ".claude"))
-    link = tmp_path / ".claude" / "claude-monitor" / "inbox"
-    code, out, _ = run("devcontainer", "show")
+@pytest.mark.usefixtures("folder_links")
+def test_devcontainer_show_link_and_unlink(tmp_path, home, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(home / ".claude"))
+    link = home / ".claude" / "claude-monitor" / "inbox"
+    code, out, _ = dc("show")
     assert code == 0 and f"Link for dev containers: {link}" in out and "not made yet" in out
     assert '"mounts": ["source=${localEnv:HOME}/.claude/claude-monitor/inbox,target=/mnt/claude-monitor-inbox' in out
     assert '"containerEnv": {"CLAUDE_MONITOR_INBOX": "/mnt/claude-monitor-inbox"}' in out
-    code, out, _ = run("devcontainer", "link", answer="n")
-    assert code == app.EXIT_NOT_CONFIRMED and "Nothing was changed." in out and not link.is_symlink()
-    code, out, _ = run("devcontainer", "link", answer="y")
+    code, out, _ = dc("link", answer="n")
+    assert code == app.EXIT_NOT_CONFIRMED and "Nothing was changed." in out and not is_link(link)
+    code, out, _ = dc("link", answer="y")
     assert code == 0 and "not affiliated" in out and "Rebuild the dev containers" in out
     assert link.resolve() == (tmp_path / "inbox").resolve()
-    code, out, _ = run("devcontainer", "link")
+    code, out, _ = dc("link")
     assert code == 0 and "Nothing to change." in out
-    code, out, _ = run("devcontainer", "show")
+    code, out, _ = dc("show")
     assert f"points at the inbox {tmp_path / 'inbox'}" in out
-    code, out, _ = run("devcontainer", "unlink", "--yes")
-    assert code == 0 and "Removed." in out and not link.is_symlink() and (tmp_path / "inbox").is_dir()
-    code, out, _ = run("devcontainer", "unlink")
+    code, out, _ = dc("unlink", "--yes")
+    assert code == 0 and "Removed." in out and not is_link(link) and (tmp_path / "inbox").is_dir()
+    code, out, _ = dc("unlink")
     assert code == 0 and "No link for dev containers" in out and "Nothing to change." in out
 
 
-@links
-def test_devcontainer_show_names_what_is_wrong(tmp_path):
+@pytest.mark.usefixtures("folder_links")
+def test_devcontainer_show_names_what_is_wrong(tmp_path, home):
     link = tmp_path / "claude-config" / "claude-monitor" / "inbox"
     link.parent.mkdir(parents=True)
-    link.symlink_to(tmp_path / "gone", target_is_directory=True)
-    assert "which does not exist: a container that mounts it does not start" in run("devcontainer", "show")[1]
+    make_link(link, tmp_path / "gone")
+    assert "which does not exist: a container that mounts it does not start" in dc("show")[1]
     link.unlink()
     link.mkdir()
-    assert "a plain folder" in run("devcontainer", "show")[1]
+    assert "a plain folder" in dc("show")[1]
     link.rmdir()
     link.write_text("x", encoding="utf-8")
-    out = run("devcontainer", "show")[1]
+    out = dc("show")[1]
     assert "something else is there" in out and f"source={link.as_posix()},target=" in out
 
 
-@links
+@pytest.mark.usefixtures("folder_links")
 def test_devcontainer_link_finds_the_inbox_the_mod_uses(tmp_path, monkeypatch):
     config = tmp_path / "claude-config"
     link = config / "claude-monitor" / "inbox"
-    assert run("devcontainer", "link", "--inbox", str(tmp_path / "given"), "--yes")[0] == 0
+    assert dc("link", "--inbox", str(tmp_path / "given"), "--yes")[0] == 0
     assert link.resolve() == (tmp_path / "given").resolve()
     monkeypatch.delenv("CLAUDE_MONITOR_INBOX")
     monkeypatch.setattr(app.paths, "bridge_inbox", lambda: tmp_path / "system")  # what WSL finds through /mnt/c
-    assert run("devcontainer", "link", "--yes")[0] == 0 and link.resolve() == (tmp_path / "system").resolve()
+    assert dc("link", "--yes")[0] == 0 and link.resolve() == (tmp_path / "system").resolve()
     recorded = tmp_path / "recorded"
     (config / "claude-monitor" / "bridge.json").write_text(json.dumps({"inbox": str(recorded)}), encoding="utf-8")
-    assert run("devcontainer", "link", "--yes")[0] == 0 and link.resolve() == recorded.resolve()
+    assert dc("link", "--yes")[0] == 0 and link.resolve() == recorded.resolve()
 
 
-@links
+@pytest.mark.usefixtures("folder_links")
 def test_devcontainer_link_refuses_the_path_inside_a_container(monkeypatch):
     monkeypatch.setenv("CLAUDE_MONITOR_INBOX", "/mnt/claude-monitor-inbox")
-    code, _, err = run("devcontainer", "link", "--yes")
+    code, _, err = dc("link", "--yes")
     assert code == app.EXIT_ERROR and "not in a container" in err
 
 

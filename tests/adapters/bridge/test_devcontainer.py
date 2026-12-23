@@ -1,7 +1,7 @@
 """The link for dev containers (adapters.bridge.devcontainer), always on temporary folders."""
 
 import json
-import sys
+import os
 from pathlib import Path
 
 import pytest
@@ -9,9 +9,9 @@ import pytest
 from claude_monitor.adapters.bridge import devcontainer
 from claude_monitor.adapters.bridge.devcontainer import CONTAINER_INBOX
 from claude_monitor.adapters.bridge.installer import BridgeError
+from tests.links import folder_links, is_link, make_link  # noqa: F401 - folder_links is a fixture
 
-# The link is made where dev containers start: WSL, macOS or Linux (on Windows the command line sends people to WSL).
-links = pytest.mark.skipif(sys.platform == "win32", reason="the link is made in WSL, on macOS or on Linux")
+pytestmark = pytest.mark.usefixtures("folder_links")
 
 
 @pytest.fixture
@@ -28,11 +28,10 @@ def link(config):
     return config / "claude-monitor" / "inbox"
 
 
-@links
 def test_what_is_at_the_links_place(config, inbox):
     assert devcontainer.inspect_link(config).kind == "missing"
     link(config).parent.mkdir(parents=True)
-    link(config).symlink_to(inbox, target_is_directory=True)
+    make_link(link(config), inbox)
     st = devcontainer.inspect_link(config)
     assert (st.kind, st.target, st.working) == ("link", str(inbox), False)  # the inbox does not exist yet
     inbox.mkdir(parents=True)
@@ -45,7 +44,6 @@ def test_what_is_at_the_links_place(config, inbox):
     assert devcontainer.inspect_link(config).kind == "other"
 
 
-@links
 def test_link_makes_the_link_and_the_missing_inbox(config, inbox):
     plan = devcontainer.plan_link(config, inbox)
     assert plan.changes_anything and plan.create_target
@@ -55,19 +53,18 @@ def test_link_makes_the_link_and_the_missing_inbox(config, inbox):
         f"Create the inbox folder (missing so far): {inbox}",
     ]
     plan.apply()
-    assert link(config).is_symlink() and link(config).resolve() == inbox.resolve() and inbox.is_dir()
+    assert is_link(link(config)) and link(config).resolve() == inbox.resolve() and inbox.is_dir()
     (link(config) / "mod").mkdir()  # writing through the link lands in the inbox
     assert (inbox / "mod").is_dir()
     assert not list(link(config).parent.glob(".inbox.*.tmp"))
     assert not devcontainer.plan_link(config, inbox).changes_anything
 
 
-@links
 def test_link_replaces_a_link_to_another_inbox(config, inbox, tmp_path):
     old = tmp_path / "old-inbox"
     old.mkdir()
     link(config).parent.mkdir(parents=True)
-    link(config).symlink_to(old, target_is_directory=True)
+    make_link(link(config), old)
     inbox.mkdir(parents=True)
     plan = devcontainer.plan_link(config, inbox)
     assert plan.changes_anything and not plan.create_target
@@ -76,17 +73,33 @@ def test_link_replaces_a_link_to_another_inbox(config, inbox, tmp_path):
     assert link(config).resolve() == inbox.resolve() and old.is_dir()
 
 
-@links
+def test_an_old_link_goes_first_where_it_cannot_be_replaced_in_one_step(config, inbox, tmp_path, monkeypatch):
+    """Windows: os.replace refuses to replace a link to a folder."""
+    old = tmp_path / "old-inbox"
+    old.mkdir()
+    link(config).parent.mkdir(parents=True)
+    make_link(link(config), old)
+    replace = os.replace
+
+    def like_windows(source, target):
+        if is_link(Path(target)):
+            raise PermissionError("Access is denied")
+        replace(source, target)
+
+    monkeypatch.setattr(devcontainer.os, "replace", like_windows)
+    devcontainer.plan_link(config, inbox).apply()
+    assert link(config).resolve() == inbox.resolve() and old.is_dir()
+
+
 def test_a_link_to_the_inbox_that_was_deleted_is_mended(config, inbox):
     link(config).parent.mkdir(parents=True)
-    link(config).symlink_to(inbox, target_is_directory=True)
+    make_link(link(config), inbox)
     plan = devcontainer.plan_link(config, inbox)
     assert plan.changes_anything and plan.create_target
     plan.apply()
     assert devcontainer.inspect_link(config).working
 
 
-@links
 def test_link_replaces_a_folder_a_container_made_before_it(config, inbox):
     folder = link(config)
     (folder / "mod").mkdir(parents=True)
@@ -97,10 +110,9 @@ def test_link_replaces_a_folder_a_container_made_before_it(config, inbox):
     assert sorted(p.name for p in plan.leftovers) == [".a.1.tmp", "a.json"]
     assert any("replaces the folder there" in line and "2 inbox file(s)" in line for line in plan.describe())
     plan.apply()
-    assert folder.is_symlink() and not (inbox / "mod").exists()
+    assert is_link(folder) and not (inbox / "mod").exists()
 
 
-@links
 def test_link_replaces_an_empty_folder(config, inbox):
     link(config).mkdir(parents=True)
     plan = devcontainer.plan_link(config, inbox)
@@ -116,7 +128,7 @@ def test_link_replaces_an_empty_folder(config, inbox):
         lambda f: (f / "mod" / "deeper").mkdir(parents=True),
         lambda f: (f / "mod").mkdir() or (f / "mod" / "a.txt").write_text("x", encoding="utf-8"),
         lambda f: (f / "statusline").write_text("not a folder", encoding="utf-8"),
-        lambda f: (f / "mod").mkdir() or (f / "mod" / "a.json").symlink_to(f),
+        lambda f: (f / "mod").mkdir() or make_link(f / "mod" / "a.json", f),
         lambda f: (f / "other").mkdir(),
     ],
 )
@@ -125,7 +137,7 @@ def test_link_leaves_a_folder_with_anything_else_alone(config, inbox, make):
     make(link(config))
     with pytest.raises(BridgeError, match="other things in it"):
         devcontainer.plan_link(config, inbox)
-    assert link(config).is_dir() and not link(config).is_symlink()
+    assert link(config).is_dir() and not is_link(link(config))
 
 
 def test_link_refuses_what_cannot_be_right(config, inbox):
@@ -153,10 +165,9 @@ def test_link_changes_nothing_when_the_place_changed_after_the_plan(config, inbo
     link(config).mkdir(parents=True)
     with pytest.raises(BridgeError, match="changed since the plan"):
         plan.apply()
-    assert not inbox.exists() and not link(config).is_symlink()
+    assert not inbox.exists() and not is_link(link(config))
 
 
-@links
 def test_unlink_removes_only_the_link(config, inbox):
     devcontainer.plan_link(config, inbox).apply()
     (config / "claude-monitor" / "bridge.sh").write_text("#!/bin/sh\n", encoding="utf-8")
@@ -164,10 +175,9 @@ def test_unlink_removes_only_the_link(config, inbox):
     assert plan.changes_anything
     assert plan.describe()[0] == f"Delete the link for dev containers: {link(config)} (to {inbox})"
     plan.apply()
-    assert not link(config).is_symlink() and inbox.is_dir() and (config / "claude-monitor" / "bridge.sh").exists()
+    assert not is_link(link(config)) and inbox.is_dir() and (config / "claude-monitor" / "bridge.sh").exists()
 
 
-@links
 def test_unlink_removes_the_folder_it_leaves_empty(config, inbox):
     devcontainer.plan_link(config, inbox).apply()
     devcontainer.plan_unlink(config).apply()
@@ -182,15 +192,14 @@ def test_unlink_without_a_link(config, inbox):
     assert not plan.changes_anything and plan.describe() == [f"{link(config)} is not a link; it is left as it is."]
 
 
-@links
 def test_unlink_changes_nothing_when_the_link_changed_after_the_plan(config, inbox, tmp_path):
     devcontainer.plan_link(config, inbox).apply()
     plan = devcontainer.plan_unlink(config)
     link(config).unlink()
-    link(config).symlink_to(tmp_path, target_is_directory=True)
+    make_link(link(config), tmp_path)
     with pytest.raises(BridgeError, match="changed since the plan"):
         plan.apply()
-    assert link(config).is_symlink()
+    assert is_link(link(config))
 
 
 def test_the_lines_a_project_needs(tmp_path):
