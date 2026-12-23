@@ -94,9 +94,21 @@ prints `describe()` and asks, then `apply()` writes (backup, scripts, `bridge.js
 `resolveInbox` and `environmentName`, which `companion/test/register.test.mjs` tests with a fake `$`. The record
 format is "format 1" in `docs/service.md`; change the parser, the mod and the contract test together.
 
+Claude Code reads the module's source before it runs it, and loads none of it when one rule is broken; the session
+shows no error, only the debug log (`claude --debug`) says `hooks module did not load`. So every hook is a function
+literal at its `on("<event>", ...)` (not a call that returns one), `$` is handed only to functions declared at the top
+of the file (the helpers take the state of one `register()` call as an argument instead of closing over it), and
+`$.noun.method` is only called, never read as a value (`typeof $.session.surfaces` is refused: try the call and
+catch). The fake `$` of the tests cannot see these rules: `claude plugin validate ./companion` checks them, and CI
+runs it, with `claude plugin validate .` for the marketplace, on the Claude Code version `test.yml` pins:
+
+```bash
+tmp="$(mktemp -d)"   # a temporary HOME: no sign-in and no real configuration is needed
+HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude" npx -y "@anthropic-ai/claude-code@<pinned version>" plugin validate ./companion
+```
+
 To try the mod in Claude Code without installing it (only when you mean to, and not in the user's real sessions
-unless they ask): `claude --plugin-dir ./companion` loads it for one session; `claude plugin validate ./companion`
-lists its hooks and calls.
+unless they ask): `claude --plugin-dir ./companion` loads it for one session.
 
 ## Building
 

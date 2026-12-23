@@ -1,7 +1,7 @@
 name: Test
 
-# Lint, the tests with coverage on Linux, the companion mod's tests, and the check that the committed images are up
-# to date. Called by ci.yml (pushes to main and pull requests, with the coverage comment) and by release.yml (a tag,
+# Lint, the tests with coverage on Linux, the companion mod's tests, Claude Code's own check of the mod and the
+# marketplace (claude plugin validate), and the check that the committed images are up to date. Called by ci.yml (pushes to main and pull requests, with the coverage comment) and by release.yml (a tag,
 # before anything is published). The permissions come from the calling job: ci.yml grants what the coverage comment
 # needs, release.yml only read access.
 on:
@@ -34,6 +34,18 @@ jobs:
         run: uv run pytest --cov --cov-report=term-missing
       - name: Tests of the companion mod (a fake Claude Code, temporary folders)
         run: node --test "companion/test/*.test.mjs"
+      # Claude Code reads a hooks module's source before it runs it and loads none of it when one rule is broken
+      # (each hook a function literal at its on(...), `$` handed only to functions declared at the top of the file,
+      # `$.noun.method` only called): the fake `$` of the tests above cannot see that, so validate the mod and the
+      # marketplace with a pinned Claude Code, in a temporary HOME (no sign-in, no real configuration).
+      - name: Claude Code validates the companion mod and the marketplace
+        env:
+          CLAUDE_CODE_VERSION: "2.1.355"
+        run: |
+          tmp="$(mktemp -d)"
+          export HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude" DISABLE_AUTOUPDATER=1
+          npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" plugin validate ./companion
+          npx -y "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION" plugin validate .
       - name: Images are up to date
         run: |
           uv run python scripts/make_images.py

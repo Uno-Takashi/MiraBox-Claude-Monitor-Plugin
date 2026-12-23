@@ -1,5 +1,5 @@
 {
-  "name": "claude-monitor-bridge",
+  "name": "streamdock-usage-bridge",
   "version": "0.1.0",
   "description": "Unofficial; not affiliated with or endorsed by Anthropic. A mod that writes your plan usage (5-hour and weekly windows) and each session's cost, context and state (working, waiting for you, idle) to the inbox folder of the Claude Monitor (Unofficial) MiraBox Stream Dock plugin. Local files only: nothing is sent anywhere, and no prompt, message or file is read.",
   "author": {

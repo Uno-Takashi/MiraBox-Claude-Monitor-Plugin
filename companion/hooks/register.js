@@ -89,7 +89,7 @@ export async function resolveInbox($, options, report = () => {}) {
   const usable = (path, where) => {
     if (isAbsolute(path, env)) return true
     report(
-      `claude-monitor-bridge: the inbox ${where} (${path}) is not a local absolute path here, so it is not used. ` +
+      `streamdock-usage-bridge: the inbox ${where} (${path}) is not a local absolute path here, so it is not used. ` +
         "Paste the folder `claude-monitor mod` prints on this machine.",
     )
     return false
@@ -124,123 +124,133 @@ async function environment($) {
 }
 
 async function surfaceOf($) {
-  if (typeof $.session.surfaces === "function") {
+  try {
     const all = await $.session.surfaces()
-    return Array.isArray(all) && typeof all[0] === "string" ? all[0] : null
+    if (Array.isArray(all)) return typeof all[0] === "string" ? all[0] : null
+  } catch {
+    // a version without it: ask the older way
   }
-  return typeof $.session.surface === "function" ? $.session.surface() : null
+  try {
+    return await $.session.surface()
+  } catch {
+    return null
+  }
+}
+
+// Claude Code reads this file before it runs it: every hook must be a function literal at its `on(...)`, and `$` may
+// only be handed to functions declared at the top of the file. So the helpers live here and take the state `s` of
+// one register() call, instead of being closures inside it.
+
+function newState(options) {
+  const s = { options, id: null, inbox: undefined, environment: null, surface: null, model: null }
+  Object.assign(s, { measure: null, measuredAt: null, state: { status: "idle" }, since: null, ended: false })
+  return Object.assign(s, { queue: Promise.resolve(), reported: new Set() })
+}
+
+// Looks for the inbox; a problem is a line in the transcript (not sent to the model), once per message.
+async function lookForInbox($, s) {
+  s.inbox = await resolveInbox($, s.options, (text) => {
+    if (s.reported.has(text)) return
+    s.reported.add(text)
+    try {
+      $.ui.log(text)
+    } catch {
+      // a surface that cannot show it: nothing else to do
+    }
+  })
+}
+
+async function findInbox($, s) {
+  if (s.inbox === undefined) {
+    await lookForInbox($, s)
+    s.environment = await environment($)
+  }
+}
+
+// The session this process works for now; a new id (after /clear or a resume) starts a fresh record.
+async function bind($, s) {
+  const id = await $.session.id()
+  const valid = typeof id === "string" && ID.test(id) ? id : null
+  if (valid !== s.id) {
+    Object.assign(s, { id: valid, measure: null, measuredAt: null, ended: false, state: { status: "idle" } })
+    s.since = await $.clock.now()
+    s.surface = await surfaceOf($)
+  }
+  await findInbox($, s)
+  return s.inbox && s.id
+}
+
+async function writeNow($, s) {
+  if (!s.inbox || !s.id) return
+  const record = buildRecord({
+    sessionId: s.id,
+    environment: s.environment,
+    surface: s.surface,
+    model: s.model,
+    measure: s.measure,
+    measuredAt: s.measuredAt,
+    state: s.state,
+    since: s.since,
+    ended: s.ended,
+    now: await $.clock.now(),
+  })
+  await $.fs.write(join(s.inbox, "mod", `${s.id}.json`), JSON.stringify(record))
+}
+
+// One write at a time, each with the latest figures.
+function write($, s) {
+  s.queue = s.queue.then(() => writeNow($, s)).catch(() => {})
+  return s.queue
+}
+
+// Runs `update` for a session event and writes; a failure here never keeps the event from going on.
+async function observe($, s, update) {
+  try {
+    if (await bind($, s)) {
+      await update()
+      await write($, s)
+    }
+  } catch {
+    // nothing of this mod may disturb the session
+  }
 }
 
 export function register(on, options = {}) {
-  const s = { id: null, inbox: undefined, environment: null, surface: null, model: null }
-  Object.assign(s, { measure: null, measuredAt: null, state: { status: "idle" }, since: null, ended: false })
-  let queue = Promise.resolve()
-  const reported = new Set()
+  const s = newState(options)
 
-  // A line in the transcript (not sent to the model), once per message.
-  function reporter($) {
-    return (text) => {
-      if (reported.has(text)) return
-      reported.add(text)
-      try {
-        $.ui?.log?.(text)
-      } catch {
-        // a surface that cannot show it: nothing else to do
-      }
-    }
-  }
-
-  // The session this process works for now; a new id (after /clear or a resume) starts a fresh record.
-  async function bind($) {
-    const id = await $.session.id()
-    const valid = typeof id === "string" && ID.test(id) ? id : null
-    if (valid !== s.id) {
-      Object.assign(s, { id: valid, measure: null, measuredAt: null, ended: false, state: { status: "idle" } })
-      s.since = await $.clock.now()
-      s.surface = await surfaceOf($)
-    }
-    await findInbox($)
-    return s.inbox && s.id
-  }
-
-  async function findInbox($) {
-    if (s.inbox === undefined) {
-      s.inbox = await resolveInbox($, options, reporter($))
-      s.environment = await environment($)
-    }
-  }
-
-  async function writeNow($) {
-    if (!s.inbox || !s.id) return
-    const record = buildRecord({
-      sessionId: s.id,
-      environment: s.environment,
-      surface: s.surface,
-      model: s.model,
-      measure: s.measure,
-      measuredAt: s.measuredAt,
-      state: s.state,
-      since: s.since,
-      ended: s.ended,
-      now: await $.clock.now(),
-    })
-    await $.fs.write(join(s.inbox, "mod", `${s.id}.json`), JSON.stringify(record))
-  }
-
-  // One write at a time, each with the latest figures.
-  function write($) {
-    queue = queue.then(() => writeNow($)).catch(() => {})
-    return queue
-  }
-
-  // Runs `update` for a session event and writes; a failure here never keeps the event from going on.
-  function observe(update) {
-    return async ($, e, next) => {
-      try {
-        if (await bind($)) {
-          await update($, e)
-          await write($)
-        }
-      } catch {
-        // nothing of this mod may disturb the session
-      }
-      return next(e)
-    }
-  }
-
-  on(
-    "session.start",
-    observe(async ($) => {
-      s.inbox = await resolveInbox($, options, reporter($)) // a new process: look for the inbox again
+  on("session.start", async ($, e, next) => {
+    await observe($, s, async () => {
+      await lookForInbox($, s) // a new process: look for the inbox again
       s.model = await $.session.model()
-    }),
-  )
+    })
+    return next(e)
+  })
 
-  on(
-    "session.measure",
-    observe(async ($, e) => {
+  on("session.measure", async ($, e, next) => {
+    await observe($, s, async () => {
       s.measure = { rateLimits: e.rateLimits, cost: e.cost, context: e.context }
       s.measuredAt = await $.clock.now()
       s.model = await $.session.model()
-    }),
-  )
+    })
+    return next(e)
+  })
 
-  on(
-    "session.state",
-    observe(async ($, e) => {
+  on("session.state", async ($, e, next) => {
+    await observe($, s, async () => {
       if (e.status !== s.state.status) s.since = await $.clock.now()
       s.state = { status: e.status, waitingFor: e.waitingFor }
-    }),
-  )
+    })
+    return next(e)
+  })
 
   // The ending session by the id the event names: inside this hook $.session.id() may already answer the next one.
   on("session.end", async ($, e, next) => {
     try {
       const id = typeof e?.sessionId === "string" && ID.test(e.sessionId) ? e.sessionId : null
-      await findInbox($)
+      await findInbox($, s)
       if (id && s.inbox && id === s.id) {
         s.ended = true
-        await write($)
+        await write($, s)
       } else if (id && s.inbox) {
         const record = buildRecord({ sessionId: id, environment: s.environment, ended: true, now: await $.clock.now() })
         await $.fs.write(join(s.inbox, "mod", `${id}.json`), JSON.stringify(record))

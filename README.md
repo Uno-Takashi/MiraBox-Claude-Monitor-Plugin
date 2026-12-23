@@ -101,7 +101,7 @@ In Claude Code:
 
 ```bash
 claude plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin
-claude plugin install claude-monitor-bridge@claude-monitor-unofficial
+claude plugin install streamdock-usage-bridge@claude-monitor-unofficial
 ```
 
 When Claude Code asks for the **inbox folder** (or later in `/config`), paste the absolute path `claude-monitor mod`
@@ -109,9 +109,9 @@ prints on that machine (in WSL: the Windows folder under `/mnt/c`). A path that 
 Windows inbox when Claude Code runs on Windows. The mod's code is [companion/hooks/register.js](companion/hooks/register.js):
 it hooks four session events and writes one small file per session; it never reads prompts, messages or files.
 
-Update: quit Stream Dock, replace the plugin folder, start Stream Dock; `claude plugin update claude-monitor-bridge@claude-monitor-unofficial` updates the mod.
+Update: quit Stream Dock, replace the plugin folder, start Stream Dock; `claude plugin update streamdock-usage-bridge@claude-monitor-unofficial` updates the mod.
 
-Uninstall: `claude-monitor bridge uninstall`, `claude plugin uninstall claude-monitor-bridge`, quit Stream Dock,
+Uninstall: `claude-monitor bridge uninstall`, `claude plugin uninstall streamdock-usage-bridge`, quit Stream Dock,
 delete the `com.unotakashi.claudemonitor.sdPlugin` folder and the inbox folder, start Stream Dock.
 
 ## Usage
@@ -181,6 +181,7 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 | The VS Code extension or the desktop app does not update the knob | They do not run status line commands: install the companion mod. |
 | Claude Code in WSL updates nothing | The bridge must write into the Windows inbox: reinstall with `claude-monitor bridge install` from inside WSL (it finds `/mnt/c/...`), or set the mod's inbox to what `claude-monitor mod` prints. |
 | The sessions key says "NO DATA" | It needs the companion mod. |
+| The mod is installed but writes nothing | Claude Code shows no error when it refuses a mod's code. Start it once with `claude --debug` and look in the debug log for a line with `streamdock-usage-bridge` and `did not load`; if there is one, update the mod (`claude plugin update streamdock-usage-bridge@claude-monitor-unofficial`) or report the line in an issue. |
 | Your own status line broke | `claude-monitor bridge uninstall` restores it, and every change left a `settings.json.claude-monitor-<time>.bak`. Under Windows PowerShell (no Git Bash), non-ASCII text passed on to your command may be changed by PowerShell's pipe. |
 | "has ;, &&, \|\| or \| in it" on Windows | Claude Code runs your status line in PowerShell there: put your command into a script file and make that the status line, or pass `--shell posix` if Claude Code runs Git Bash. |
 | A session that crashed still shows as working | Busy or waiting states the mod has not updated for 3 hours count as idle; files older than a day are removed. |

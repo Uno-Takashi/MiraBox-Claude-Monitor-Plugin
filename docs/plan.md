@@ -42,7 +42,7 @@ it changes and never when identical.
 | Source | Reads | When |
 |---|---|---|
 | Status line bridge (`bridge.sh`, `bridge.ps1`) | Claude Code's status line input, saved as `<inbox>/statusline/<environment>--<session>.json`: the plugin reads `rate_limits`, `cost.total_cost_usd`, `context_window.used_percentage`, `model`, `session_id` | Claude Code runs it after each assistant message; the plugin polls every 2 s |
-| Companion mod (`claude-monitor-bridge`) | `<inbox>/mod/<session>.json` (format 1): windows, cost, context, model, state, ended | Claude Code fires `session.measure` / `session.state`; the plugin polls every 2 s |
+| Companion mod (`streamdock-usage-bridge`) | `<inbox>/mod/<session>.json` (format 1): windows, cost, context, model, state, ended | Claude Code fires `session.measure` / `session.state`; the plugin polls every 2 s |
 
 `<inbox>` is the plugin's own folder (`%LOCALAPPDATA%\ClaudeMonitorStreamDock\inbox`, macOS
 `~/Library/Application Support/ClaudeMonitorStreamDock/inbox`); Claude Code in WSL writes into the Windows folder

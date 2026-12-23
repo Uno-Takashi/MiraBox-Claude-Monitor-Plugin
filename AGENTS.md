@@ -21,6 +21,10 @@ uv sync                                   # set up
 uv run pytest -q                          # tests with branch coverage (fails under 99 %); no Claude Code needed
 uv run ruff check . && uv run ruff format --check .
 node --test "companion/test/*.test.mjs"   # the companion mod's tests (Node.js 22+)
+# Claude Code's own check of the mod (its static rules; docs/development.md), in a temporary HOME, the version test.yml pins:
+tmp="$(mktemp -d)"; export HOME="$tmp" CLAUDE_CONFIG_DIR="$tmp/.claude"
+npx -y "@anthropic-ai/claude-code@<pinned>" plugin validate ./companion   # the mod
+npx -y "@anthropic-ai/claude-code@<pinned>" plugin validate .             # the marketplace
 uv run python cli.py --simulator waiting status   # the command line on a simulated inbox
 uv run python scripts/make_images.py      # after changing adapters/render (static/img)
 uv run python scripts/screenshots.py      # regenerate docs/images
@@ -132,6 +136,10 @@ domain  <-  application  <-  adapters  <-  composition roots
   its other times are moved by the same difference (`domain/formats.py`), and waits are acknowledged by identity.
 - Claude Code resolves a relative `$.fs` path under the session's working folder: the mod uses only an absolute
   inbox.
+- Claude Code checks the mod's source before running it and silently loads none of it when one rule is broken (each
+  hook a function literal at its `on(...)`, `$` handed only to top-level functions, `$.noun.method` only called):
+  run `claude plugin validate ./companion` after every change to `register.js` (docs/development.md); the tests'
+  fake `$` cannot catch it. A plugin name may not start with `claude-` (hence `streamdock-usage-bridge`).
 - In a POSIX shell the chained status line is grouped (`| { previous` newline `}`), or a command of several
   statements would lose its input; under PowerShell such a command is refused.
 - Claude Code in WSL cannot reach a Windows program at 127.0.0.1 in WSL's default NAT networking: the bridges write
