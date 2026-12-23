@@ -37,7 +37,8 @@ mod, and uses no Anthropic logo.
   it, blue for a waiting session) and **accent** (blue bars).
 - Works however you use Claude:
   - **Claude Code in a terminal** (Windows, WSL, macOS, Linux): the status line bridge, or the mod.
-  - **The VS Code extension and the desktop app's Code tab**: the mod (they do not run status line commands).
+  - **The VS Code extension and the desktop app's Code tab**: the mod (they do not run status line commands). For
+    the desktop app's **WSL sessions**, install the mod inside WSL.
   - **The desktop app's chat, claude.ai, the mobile app**: their use counts toward the same plan windows, and shows
     up with the next Claude Code reading.
 - **No network, no credentials**: the plugin never reads your Claude sign-in, API keys or cookies, and sends
@@ -53,11 +54,13 @@ mod, and uses no Anthropic logo.
 
 - MiraBox Stream Dock on Windows 10/11 or macOS 11 or later; a device with keys, and an N4 Pro (or another model with
   knobs) for the knob. The plugin was built for the N4 Pro: keys 144x144, one control-bar segment 176x112.
-- Claude Code, signed in with a **Pro, Max or Ultra** plan: Claude Code reports the plan's windows only for those
-  plans, and only after its first answer in a session. Costs are Claude Code's estimates at list prices, not your bill.
+- Claude Code, signed in with a **Pro, Max or Ultra** plan: Claude Code's documentation names those plans for the
+  plan's windows (a Team plan seat reported them too in testing), and they come only after its first answer in a
+  session. Costs are Claude Code's estimates at list prices, not your bill.
 - The status line bridge needs a POSIX shell (Linux, WSL, macOS, Git Bash) or Windows PowerShell 5.1 (Windows).
 - The mod needs a Claude Code version with mods (2.1.287 or later in the terminal; the VS Code extension 2.1.299 or
-  later). Mods do not run in the desktop app's WSL or SSH sessions.
+  later). The desktop app does not bring plugins installed on Windows into its WSL sessions: for those, install the
+  mod inside WSL (below). Its SSH sessions are not supported (the remote machine cannot reach the inbox).
 
 ## Install
 
@@ -97,7 +100,7 @@ line command with `;`, `&&`, `||` or `|` must first go into a script file). Use 
 configuration folder (`CLAUDE_CONFIG_DIR`), `--inbox` for another folder, `--shell` to choose the shell.
 
 **Companion mod** (the terminal, the VS Code extension, the desktop app's Code tab; also needed for the sessions key).
-In Claude Code:
+In Claude Code, on each system where Claude Code runs (Windows, and WSL if you use Claude Code there too):
 
 ```bash
 claude plugin marketplace add Uno-Takashi/MiraBox-Claude-Monitor-Plugin
@@ -108,6 +111,13 @@ When Claude Code asks for the **inbox folder** (or later in `/config`), paste th
 prints on that machine (in WSL: the Windows folder under `/mnt/c`). A path that is not absolute is not used. Leave it empty to use the folder `claude-monitor bridge install` recorded, or the
 Windows inbox when Claude Code runs on Windows. The mod's code is [companion/hooks/register.js](companion/hooks/register.js):
 it hooks four session events and writes one small file per session; it never reads prompts, messages or files.
+
+**WSL** (a terminal there, VS Code connected to WSL, the desktop app's WSL sessions): Claude Code in WSL reads WSL's
+own `~/.claude`, not Windows', so run both commands **inside WSL**. Run `claude-monitor bridge install` in WSL first:
+the mod in WSL finds the Windows inbox (`/mnt/c/...`) in the `bridge.json` it records, so you can leave the inbox
+option empty. The desktop app's WSL sessions run no status line command, so there only the mod reports. When you use
+Claude Code in WSL only through the desktop app, `claude` may not be on the path in WSL: install Claude Code in WSL
+to run the two commands. Sessions that were already open load the mod after `/reload-plugins` or a restart.
 
 Update: quit Stream Dock, replace the plugin folder, start Stream Dock; `claude plugin update streamdock-usage-bridge@claude-monitor-unofficial` updates the mod.
 
@@ -179,7 +189,8 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 | "SET UP" | No bridge has written into the inbox yet: install the bridge or the mod, then use Claude Code once. `claude-monitor status` shows what the inbox holds. |
 | "NO DATA" for the 5-hour window | Claude Code reports the windows only for Pro, Max and Ultra plans and only after its first answer in a session; a window that has reset waits for the next reading. |
 | The VS Code extension or the desktop app does not update the knob | They do not run status line commands: install the companion mod. |
-| Claude Code in WSL updates nothing | The bridge must write into the Windows inbox: reinstall with `claude-monitor bridge install` from inside WSL (it finds `/mnt/c/...`), or set the mod's inbox to what `claude-monitor mod` prints. |
+| Claude Code in WSL updates nothing | The bridge must write into the Windows inbox: reinstall with `claude-monitor bridge install` from inside WSL (it finds `/mnt/c/...`), or set the mod's inbox to what `claude-monitor mod` prints. The mod must be installed inside WSL (a mod installed on Windows does not run there), and the desktop app's WSL sessions report only through the mod. |
+| Claude Code in a dev container updates nothing | A container does not see the Windows inbox under `/mnt/c`, so its sessions write nothing there (not supported). |
 | The sessions key says "NO DATA" | It needs the companion mod. |
 | The mod is installed but writes nothing | Claude Code shows no error when it refuses a mod's code. Start it once with `claude --debug` and look in the debug log for a line with `streamdock-usage-bridge` and `did not load`; if there is one, update the mod (`claude plugin update streamdock-usage-bridge@claude-monitor-unofficial`) or report the line in an issue. |
 | Your own status line broke | `claude-monitor bridge uninstall` restores it, and every change left a `settings.json.claude-monitor-<time>.bak`. Under Windows PowerShell (no Git Bash), non-ASCII text passed on to your command may be changed by PowerShell's pipe. |
@@ -191,9 +202,12 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 
 - macOS: built and smoke-tested by CI, not tried on a Mac. To test it, follow
   [docs/testing-macos.md](docs/testing-macos.md) and send back the results.
-- The real Claude Code side has not been tried end to end yet (tests use recorded formats and fakes): the status line
-  bridge and the mod are verified against Claude Code's documentation and tests, the PowerShell bridge on Windows
-  PowerShell. Whether the desktop app's Code tab runs status line commands is not documented.
+- The real Claude Code side, partly. Tried on Windows 11 with WSL (2026-12-24, Claude Code 2.1.355): the mod in the
+  desktop app's WSL sessions (installed inside WSL) and in a Windows session wrote the plan windows, cost, context
+  and state into the Windows plugin's inbox, and the plugin ran with the usage knob placed. The installed status
+  line commands write the inbox when given status line input. Not tried yet: the status line in a live terminal
+  session, the VS Code extension, and macOS. Whether the desktop app's Code tab runs status line commands is not
+  documented; its WSL sessions ran none here.
 
 ## Safety and privacy
 

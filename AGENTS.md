@@ -121,10 +121,13 @@ domain  <-  application  <-  adapters  <-  composition roots
 
 ## Gotchas
 
-- Claude Code reports `rate_limits` only for Pro, Max and Ultra plans and only after the session's first answer;
-  each window may be missing, and a window is dropped once its `resets_at` has passed.
+- Claude Code documents `rate_limits` for Pro, Max and Ultra plans (a Team plan seat reported them too, 2026-12-24),
+  and only after the session's first answer; each window may be missing, and a window is dropped once its `resets_at` has passed.
 - The VS Code extension and (probably) the desktop app's Code tab do not run status line commands: only the mod
-  reports from there. Mods do not run in the desktop app's WSL or SSH sessions.
+  reports from there. The desktop app's WSL sessions ran no status line command either (2.1.355). The desktop app
+  does not bring plugins installed on Windows into its WSL sessions, but Claude Code in WSL loads a mod installed in
+  WSL's own `~/.claude` (verified offline with the desktop's WSL-session environment): WSL needs its own install.
+  Dev containers see no `/mnt/c`, so their sessions cannot reach the inbox.
 - Claude Code writes old figures again (the status line's `refreshInterval`, mode toggles; the mod on a state
   change): never decide what is current by a write time. `Reading.captured_at` is the figures' measure time (the inbox
   keeps it while a status line's figures do not change; the mod writes `measured_at`), `written_at` the write time;
