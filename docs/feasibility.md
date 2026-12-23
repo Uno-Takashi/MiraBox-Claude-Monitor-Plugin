@@ -173,10 +173,10 @@ credentials read and no Anthropic endpoint called:
 | `statusLine` added to WSL's settings while desktop WSL sessions were running | WSL | no status line file in the inbox: those sessions run no status line command |
 | Claude Code `-p` with a temporary configuration folder, a dummy API key and `ANTHROPIC_BASE_URL` set to a local stand-in for the Messages API; the mod from `--plugin-dir` | WSL, the desktop app's 2.1.355 build, with `CLAUDE_SSH_DAEMON_CHILD=1` and entry point `claude-desktop`; Windows, 2.1.355 from npm | the mod loaded; `session.measure` fired (cost and context; no rate-limit windows with an API key); the record reached the Windows plugin's inbox: from WSL through the inbox in `bridge.json` (`/mnt/c/...`), on Windows through `%LOCALAPPDATA%` |
 | The installed status line commands, fed made-up status line input | WSL (`sh`), Windows (Git Bash, as Claude Code runs it) | `statusline/wsl-<distribution>--<id>.json` and `statusline/windows--<id>.json` in the inbox; `claude-monitor status` combined both |
+| Live sessions after installing (new sessions; those already open had not loaded the mod) | the desktop app's WSL sessions (2.1.355) and a Windows session | the mod wrote `mod/<session>.json` with `rate_limits` (five_hour, seven_day; on a Team plan seat), cost, context and state into the Windows inbox; `surface` was null. No status line file. The plugin ran with the usage knob placed on the device |
 | Installing the mod with `claude plugin marketplace add` / `install` | Windows `claude.exe` 2.1.158 (older than mods; it only installs the files); WSL, the desktop app's 2.1.355 build | installed; Claude Code adds `enabledPlugins` and `extraKnownMarketplaces` to the user settings |
 
-Still open: rate-limit windows from a signed-in session (which plans get them), the plugin on the N4 Pro with live
-data, and the status line in a live terminal session.
+Still open: the status line in a live terminal session, and the mod in the VS Code extension.
 
 ## Risks and safety rules
 
@@ -228,7 +228,8 @@ Considered and not built, so a later version can revisit them with the user:
 
 - Does the status line run in the Desktop Code tab's local sessions? (Its WSL sessions ran none; settings hooks do
   run there: 2026-12-24.)
-- Which plans get `rate_limits` in a real session (the documentation names Pro, Max and Ultra)?
+- Which plans get `rate_limits` in a real session? The documentation names Pro, Max and Ultra; a Team plan seat got
+  them too (2026-12-24).
 - Does `claude agents --json` list sessions started from VS Code and the desktop app?
 - Does `claude -p "/usage" --output-format stream-json` carry `usage_report`, and does it spend tokens?
 - Several Claude accounts (for example a different sign-in on Windows and in WSL): the status line carries no

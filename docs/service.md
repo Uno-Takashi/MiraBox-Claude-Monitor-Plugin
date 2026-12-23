@@ -189,6 +189,8 @@ after each turn and when a window moves a whole point. The plugin polls every 2 
   loads on Windows and in WSL, also with the environment of the desktop app's WSL sessions, and its record reaches
   the Windows inbox; the installed status line commands write the inbox. The desktop app's WSL sessions run no status
   line command, so there only a mod installed inside WSL reports.
-- Not yet verified with the real Claude Code: rate-limit windows from a signed-in session, the status line bridge in
-  a live terminal session, the mod in the VS Code extension and on macOS. Whether the desktop app's Code tab runs
+- Verified in live sessions (2026-12-24): the mod in the desktop app's WSL sessions and in a Windows session wrote
+  the plan windows, cost, context and state, and the plugin combined them.
+- Not yet verified with the real Claude Code: the status line bridge in a live terminal session, the mod in the VS
+  Code extension and on macOS. Whether the desktop app's Code tab runs
   status line commands in local sessions is not documented.

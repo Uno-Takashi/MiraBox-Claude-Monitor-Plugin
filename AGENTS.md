@@ -121,8 +121,8 @@ domain  <-  application  <-  adapters  <-  composition roots
 
 ## Gotchas
 
-- Claude Code reports `rate_limits` only for Pro, Max and Ultra plans and only after the session's first answer;
-  each window may be missing, and a window is dropped once its `resets_at` has passed.
+- Claude Code documents `rate_limits` for Pro, Max and Ultra plans (a Team plan seat reported them too, 2026-12-24),
+  and only after the session's first answer; each window may be missing, and a window is dropped once its `resets_at` has passed.
 - The VS Code extension and (probably) the desktop app's Code tab do not run status line commands: only the mod
   reports from there. The desktop app's WSL sessions ran no status line command either (2.1.355). The desktop app
   does not bring plugins installed on Windows into its WSL sessions, but Claude Code in WSL loads a mod installed in

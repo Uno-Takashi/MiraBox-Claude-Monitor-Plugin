@@ -54,8 +54,9 @@ mod, and uses no Anthropic logo.
 
 - MiraBox Stream Dock on Windows 10/11 or macOS 11 or later; a device with keys, and an N4 Pro (or another model with
   knobs) for the knob. The plugin was built for the N4 Pro: keys 144x144, one control-bar segment 176x112.
-- Claude Code, signed in with a **Pro, Max or Ultra** plan: Claude Code reports the plan's windows only for those
-  plans, and only after its first answer in a session. Costs are Claude Code's estimates at list prices, not your bill.
+- Claude Code, signed in with a **Pro, Max or Ultra** plan: Claude Code's documentation names those plans for the
+  plan's windows (a Team plan seat reported them too in testing), and they come only after its first answer in a
+  session. Costs are Claude Code's estimates at list prices, not your bill.
 - The status line bridge needs a POSIX shell (Linux, WSL, macOS, Git Bash) or Windows PowerShell 5.1 (Windows).
 - The mod needs a Claude Code version with mods (2.1.287 or later in the terminal; the VS Code extension 2.1.299 or
   later). The desktop app does not bring plugins installed on Windows into its WSL sessions: for those, install the
@@ -201,12 +202,12 @@ Scenarios: `normal`, `near-limit`, `limit`, `waiting`, `stale`, `empty`, `not-co
 
 - macOS: built and smoke-tested by CI, not tried on a Mac. To test it, follow
   [docs/testing-macos.md](docs/testing-macos.md) and send back the results.
-- The real Claude Code side, partly: Claude Code 2.1.355 on Windows and in WSL, run against a local stand-in for the
-  API (no account), loads the mod, also with the environment of the desktop app's WSL sessions, and the mod's record
-  reaches the Windows plugin's inbox (from WSL through `bridge.json`); the installed status line commands write the
-  inbox when given status line input. Not tried yet: the plan windows from a signed-in session, and the status line
-  in a live terminal session. Whether the desktop app's Code tab runs status line commands is not documented; its
-  WSL sessions ran none here.
+- The real Claude Code side, partly. Tried on Windows 11 with WSL (2026-12-24, Claude Code 2.1.355): the mod in the
+  desktop app's WSL sessions (installed inside WSL) and in a Windows session wrote the plan windows, cost, context
+  and state into the Windows plugin's inbox, and the plugin ran with the usage knob placed. The installed status
+  line commands write the inbox when given status line input. Not tried yet: the status line in a live terminal
+  session, the VS Code extension, and macOS. Whether the desktop app's Code tab runs status line commands is not
+  documented; its WSL sessions ran none here.
 
 ## Safety and privacy
 
